@@ -58,7 +58,8 @@ uses.
 6. In **Clients › Create client**, choose application type **iOS** and enter the bundle ID that
    your copy of Galaxios is signed with (`com.watchbridge.companion` unless your signing tool
    changed it). Copy the client ID: it ends in `.apps.googleusercontent.com`.
-7. In Galaxios, on the Summary tab, tap **Google Health**, paste the client ID, and tap
+7. In Galaxios, on the Summary tab, tap **Google Health** (it shows once Galaxios has connected to
+   a watch that isn't Samsung's), paste the client ID, and tap
    **Sign in with Google**. Google warns that the app isn't verified: that is your own project,
    so tap **Continue**. Leave every box ticked; whatever you untick is skipped.
 

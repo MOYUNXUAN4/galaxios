@@ -49,6 +49,10 @@ Samsung's newer watches officially don't work with an iPhone. Galaxios is two ap
 
 Samsung's sensors on the watch: heart rate, blood oxygen, skin temperature, HRV and stress, body composition, ECG (a PDF on the iPhone), guided breathing (Mindful Minutes), overnight HRV and wrist temperature, and sweat loss on runs. Start a measurement on the watch or from the iPhone; readings go to Apple Health, with history, a widget and Siri. It's a separate watch app that you build yourself, because Samsung lets only its partners distribute apps that use these sensors: see [health/README.md](health/README.md).
 
+**With a Pixel Watch**
+
+The iPhone app can copy sleep stages, blood oxygen, HRV, ECGs and the workouts the Pixel tracked itself from Google Health to Apple Health. It's off until you set it up with your own Google Cloud project: see [docs/google-health.md](docs/google-health.md). It's new, and nobody has reported on it with a real Pixel Watch yet.
+
 ## What doesn't
 
 - **Blood pressure and sleep stages.** Samsung keeps those to its own app. ECG, blood oxygen and the other sensors need Galaxios Health, above.
@@ -79,7 +83,7 @@ Galaxios has no account, server, ads or tracking. The watch and the iPhone talk 
 
 - The watch gets the icon and name of an app it doesn't know yet from the App Store, and looks for updates here on GitHub.
 - If you turn on the verse, the iPhone gets it from [AlQuran Cloud](https://alquran.cloud), once a day. Nothing about you is sent: only which verse. Prayer times are worked out on the iPhone from your approximate location, which never leaves it.
-- The iPhone gets the day's verse from [AlQuran Cloud](https://alquran.cloud), once a day. Nothing about you is sent: only which verse.
+- If you set up Google Health for a Pixel Watch, the iPhone gets your health data from your own Google account, with a sign-in only you have. Nothing is sent to anyone else.
 
 ## Build it yourself
 
