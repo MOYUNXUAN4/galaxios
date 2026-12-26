@@ -65,6 +65,8 @@ Samsung's sensors on the watch: heart rate, blood oxygen, skin temperature, HRV 
 - a computer, for the first install,
 - for the iPhone app, iOS 17 or newer and an Apple ID. A free one works, but Apple then lets the app run for 7 days at a time; [BariStore](SETUP.md#update-it-without-the-pc) renews it on the iPhone.
 
+Don't want to sideload an iPhone app? There's an unofficial [website by mokshchaudhary](SETUP.md#dont-want-to-install-an-iphone-app-use-a-website) that shows your health data and workouts in Safari. You set it up yourself, and the watch app is still needed.
+
 Both apps are on the [releases page](https://github.com/sherifrahim/galaxios/releases/latest).
 
 ## How it works

@@ -171,6 +171,24 @@ Don't swipe the app away in the app switcher: iOS then stops it from updating in
 
 Your iPhone counts steps too. Apple Health doesn't add the two together: to prefer the watch, put Galaxios first in **Health > Steps > Data Sources & Access > Edit**.
 
+### Don't want to install an iPhone app? Use a website
+
+If you'd rather not sideload anything on the iPhone, there's a way to do this yourself: [Galaxios Webpage](https://github.com/mokshchaudhary/Galaxios-Webpage) by mokshchaudhary ([#10](https://github.com/sherifrahim/galaxios/issues/10)). It's a website that reads the watch over Bluetooth, in Safari. So there's nothing to sideload on the iPhone and nothing to renew every 7 days. The watch app from step 2 is still needed.
+
+It shows steps, heart rate, sleep and workouts, rings the watch and manages its apps. It can also pass the data to Apple Health through a shortcut you make once, which needs iOS 27 and Apple Intelligence. You can look around in the [demo](https://mokshchaudhary.github.io/Galaxios-Webpage/?demo) first, without a watch.
+
+1. Pair the iPhone (step 3) and turn on **Record health** on the watch (step 4).
+2. Install [beacio](https://apps.apple.com/app/id6761301368) from the App Store. Safari can't use Bluetooth without it.
+3. Open the [website](https://mokshchaudhary.github.io/Galaxios-Webpage/) in a normal Safari tab, not from a Home Screen icon. Allow beacio there. Allowing it for this one website is enough.
+4. Tap **Connect Your Watch**.
+
+Good to know:
+
+- **It isn't part of Galaxios.** We read its connection code: it has no server and sends your data nowhere. But we haven't used it with a watch ourselves, and it can change without us. Questions about it go to [its own page](https://github.com/mokshchaudhary/Galaxios-Webpage/issues).
+- **It only updates while it's open.** Widgets, weather, calendar, the camera and everything else in the background still need the iPhone app.
+- **Save a backup now and then.** Safari can clear its data if you don't open it for about a week.
+- **Using the iPhone app too?** That works, but let only one of them write to Apple Health, or you get everything twice.
+
 ## Using the watch with your Android phone too
 
 On the watch, in Galaxios, tap **Switch to Android**. The iPhone stays connected but goes quiet: no notifications, Galaxios call screens or music from it. **Switch to iPhone** brings them back at once, without pairing. The Galaxios tile has the same button.
