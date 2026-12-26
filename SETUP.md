@@ -6,10 +6,11 @@ The watch app alone brings notifications, calls and music. The iPhone app is opt
 
 | Works over Bluetooth | Does not work |
 |---|---|
-| Notifications from every iPhone app | Replying to messages (iOS only allows that on Apple Watch) |
-| Calls: answer and talk on the watch | Starting a call from the watch |
-| Music: track, play/pause, skip, volume | ECG, blood pressure, sleep stages and blood oxygen: Samsung keeps those to its own app |
-| Camera remote, iPhone battery level and charging | Galaxy Wearable features, such as changing watch settings from the phone |
+| Notifications from every iPhone app | |
+| Replying to iMessages and texts, one person at a time | Replying in group chats or in other apps |
+| Calls: answer and talk on the watch, and call back recent calls and contacts | |
+| Music: track, play/pause, skip, volume | Blood pressure and sleep stages: Samsung keeps those to its own app. ECG and blood oxygen need [Galaxios Health](health/README.md), which you build yourself |
+| Camera remote, iPhone battery level and charging | Galaxy Wearable features, such as its watch face store |
 | Reconnecting by itself | |
 | Steps, distance, floors, heart rate and sleep times, with the iPhone app | |
 | Watch battery, steps and training widgets, with the iPhone app | |
@@ -32,13 +33,17 @@ Then **turn off Bluetooth on the Android phone**, and keep it off while you pair
 
 ### No Android phone?
 
-You can skip the phone setup on the watch itself. A user found this ([#5](https://github.com/sherifrahim/galaxios/issues/5)); we haven't tried it ourselves yet.
+You can skip the phone setup on the watch itself. A user found this ([#5](https://github.com/sherifrahim/galaxios/issues/5)), and another did the same on a Galaxy Watch8 with Wear OS 6 ([#11](https://github.com/sherifrahim/galaxios/issues/11)).
 
 1. On the watch's welcome screen, tap the **Wear icon** about 5 times.
 2. Then hold the same icon for 3 to 4 seconds. The watch skips to its home screen.
 3. Connect the watch to your Wi-Fi in its **Settings**, and go on with step 2.
 
+The watch's time zone may be wrong after this. `install-watch.ps1` in step 2 sets it to the computer's.
+
 If it doesn't work on your watch, borrow an Android phone for the first setup.
+
+**Want apps from the Play Store?** A watch set up this way can't add a Google account, so it has no Play Store. If you can borrow an Android phone once, set the watch up with that instead: sign in to Google, install the apps you want on the watch (Strava or Spotify, for example) and sign in to them. Then install Galaxios and pair the iPhone as below. The apps keep working over the watch's own Wi-Fi. The Watch8 user in [#11](https://github.com/sherifrahim/galaxios/issues/11) uses it like this; notifications work, but call audio didn't reach the watch for them, and we don't know why yet.
 
 ## 2. Install the app on the watch
 
@@ -51,6 +56,8 @@ powershell -ExecutionPolicy Bypass -File .\install-watch.ps1
 ```
 
 To update from version 1.1, run it again: in that version, opening Settings on the watch closes the app, so it can't update itself. From 1.2 on, updates are on the watch under **Settings > Software Update**.
+
+The script is for Windows. On Linux, see the notes in [#11](https://github.com/sherifrahim/galaxios/issues/11).
 
 It says what to tap on the watch, installs `Galaxios.apk`, allows Bluetooth, notifications and calls, and exempts the app from battery saving.
 
@@ -184,7 +191,7 @@ It shows steps, heart rate, sleep and workouts, rings the watch and manages its 
 
 Good to know:
 
-- **It isn't part of Galaxios.** We read its connection code: it has no server and sends your data nowhere. But we haven't used it with a watch ourselves, and it can change without us. Questions about it go to [its own page](https://github.com/mokshchaudhary/Galaxios-Webpage/issues).
+- **It isn't part of Galaxios.** We read its connection code: it has no server and sends your data nowhere. It has been tested by one person so far, its author, on a Galaxy Watch4. It can change without us. Questions about it go to [its own page](https://github.com/mokshchaudhary/Galaxios-Webpage/issues).
 - **It only updates while it's open.** Widgets, weather, calendar, the camera and everything else in the background still need the iPhone app.
 - **Save a backup now and then.** Safari can clear its data if you don't open it for about a week.
 - **Using the iPhone app too?** That works, but let only one of them write to Apple Health, or you get everything twice.
@@ -221,6 +228,7 @@ Contacts, replies and sharing only use Bluetooth while you use them. The watch a
 - **The iPhone doesn't list Galaxios:** check that the Android phone's Bluetooth is off and the watch says "Ready to Pair". Turn the iPhone's Bluetooth off and on. If it still isn't there, install the free **nRF Connect** app on the iPhone, scan, and connect to Galaxios once from there.
 - **Connected, but no notifications:** turn on Share System Notifications (step 3.3).
 - **Pairing fails or loops:** forget Galaxios on the iPhone and the iPhone on the watch, then pair again.
+- **Notifications or calls don't reach the watch after installing:** run `install-watch.ps1` again. The watch can lose a permission during the install; from 26 December 2026 on, the script checks for that.
 - **"Calls ring on the iPhone only" on the watch:** on the iPhone, open **Settings > Bluetooth** and tap **Galaxy Watch** (step 3.4).
 - **Stops after a while:** check Sleeping apps again (step 2).
 - **A crossed-out phone on the watch face:** that is the Android phone the watch was set up with, not the iPhone. In the watch's **Settings**, under **Advanced > Status indicators**, choose the option that slides them in and out: they then show for a moment only. This goes for the charging and Do Not Disturb icons too.
