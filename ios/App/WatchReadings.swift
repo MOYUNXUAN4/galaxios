@@ -177,8 +177,12 @@ struct WatchReading: Identifiable, Codable, Equatable {
         case .oxygen: value("hr").map { "\(Int($0)) bpm" }
         case .hrv: value("sdnn").map { "HRV \(Int($0)) ms" + (value("hr").map { ", \(Int($0)) bpm" } ?? "") }
         case .body:
-            [value("muscle").map { "muscle " + Self.kilos($0) }, value("water").map { "water \(Int($0)) l" }]
-                .compactMap { $0 }.joined(separator: ", ").nilIfEmpty
+            [
+                value("muscle").map { "muscle " + Self.kilos($0) },
+                value("bmi").map { "BMI " + $0.formatted(.number.precision(.fractionLength(1))) },
+                value("water").map { "water " + $0.formatted(.number.precision(.fractionLength(1))) + " kg" },
+                value("bmr").map { "\(Int($0.rounded())) kcal" }
+            ].compactMap { $0 }.joined(separator: ", ").nilIfEmpty
         case .ecg: result ?? ecgScreeningSummary ?? "30 seconds, one lead"
         case .breathe:
             [value("hr").map { "\(Int($0)) bpm" }, stress.map { "\($0) stress after" }]

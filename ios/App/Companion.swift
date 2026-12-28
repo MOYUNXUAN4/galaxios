@@ -16,8 +16,9 @@ final class Companion: ObservableObject {
     let shortcuts = ShortcutRunner()
     /// Samsung's sensors on the watch, through Galaxios Health.
     let readings = WatchReadings()
-    /// From Health, for body composition on the watch.
-    private var profile: [String: Any]?
+    /// From manual Body Profile or Apple Health, for body composition on the watch.
+    @Published private(set) var bodyProfile: BodyProfile? = BodyProfile.load()
+    private var profile: [String: Any]? = BodyProfile.load()?.json
     let finder = PhoneFinder()
     let camera = RemoteCamera()
 
@@ -171,9 +172,15 @@ final class Companion: ObservableObject {
         Task { await GoogleHealthSync.shared.syncIfDue() }
         Task {
             if link.health.shouldAskAgain { await link.turnOnHealth() }
-            let profile = await link.health.profile()
-            if (profile.map { NSDictionary(dictionary: $0) }) != (self.profile.map { NSDictionary(dictionary: $0) }) {
-                self.profile = profile
+            if self.bodyProfile == nil, let hkDict = await link.health.profile(),
+               let hkProfile = BodyProfile(dictionary: hkDict) {
+                self.bodyProfile = hkProfile
+                hkProfile.save()
+                self.profile = hkProfile.json
+                hello()
+            } else if let current = self.bodyProfile?.json,
+                      (self.profile.map { NSDictionary(dictionary: $0) }) != NSDictionary(dictionary: current) {
+                self.profile = current
                 hello()
             }
             await agenda.refresh()
@@ -236,6 +243,11 @@ final class Companion: ObservableObject {
             guard var reading = WatchReading(json) else { break }
             if reading.kind == .ecg, reading.trace != nil {
                 reading.pdf = EcgPDF.write(reading, name: link.watch?.name)
+            }
+            if let fromWatch = BodyProfile(reading: reading), fromWatch != bodyProfile {
+                bodyProfile = fromWatch
+                fromWatch.save()
+                profile = fromWatch.json
             }
             readings.add(reading)
             Task {
@@ -385,6 +397,15 @@ final class Companion: ObservableObject {
     /// Overnight tracking in Galaxios Health.
     func setNight(_ settings: NightSettings) {
         if link.send(Message.json("night", settings.json)) { night = settings }
+    }
+
+    /// Updates the local body profile (height, weight, sex, age) and pushes it to the watch.
+    func updateBodyProfile(_ updated: BodyProfile) {
+        guard updated.isValid else { return }
+        bodyProfile = updated
+        updated.save()
+        profile = updated.json
+        hello()
     }
 
     /// Brings the measurement up on the watch. [minutes]: for breathing.
