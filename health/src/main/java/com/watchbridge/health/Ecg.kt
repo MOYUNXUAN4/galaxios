@@ -58,16 +58,20 @@ class Ecg {
     private var settling = 0
     private var offSince = 0L
 
-    // Real-time causal high-pass filter + 5x decimator (~500 Hz -> ~100 Hz) for live Watch waveform
+    // Real-time causal bandpass + 50/60 Hz notch + 5x decimator (~500 Hz -> ~100 Hz) for live Watch waveform
     private val liveRing = FloatArray(LIVE_WINDOW)
     private var liveHead = 0
     private var liveFilled = 0
     private var hpInit = false
     private var hpPrevX = 0f
     private var hpPrevY = 0f
+    // Causal biquad notch states at ~500 Hz to eliminate 50 Hz / 60 Hz hum BEFORE 100 Hz decimation
+    private val notch50 = BiquadNotch(sampleHz = 500.0, freqHz = 50.0, q = 8.0)
+    private val notch60 = BiquadNotch(sampleHz = 500.0, freqHz = 60.0, q = 8.0)
     private var decSum = 0f
     private var decCount = 0
     private var liveGain = 0f
+    private var lockedFlip = 0f // 0 = undecided, +1 or -1 once locked
     private var cachedLiveHr: Int? = null
     private var lastHrSampleCount = 0
 
@@ -106,7 +110,10 @@ class Ecg {
             cachedLiveHr = null
             lastHrSampleCount = 0
             hpInit = false
+            notch50.reset()
+            notch60.reset()
             liveGain = 0f
+            lockedFlip = 0f
         }
     }
 
@@ -123,25 +130,39 @@ class Ecg {
             }
         }
 
-        // Light 3-tap binomial smooth to keep 100 Hz Watch trace crisp without blunting R-peaks
+        // Fast 0.45 s rolling baseline removal locks the trace flat onto the center grid line
+        val flat = withoutDrift(raw.asList(), hz = 100f, windowSec = 0.45f)
+
+        // Light 3-tap binomial smooth keeps 100 Hz trace crisp without blunting QRS spikes
         val smoothed = FloatArray(LIVE_WINDOW) { i ->
-            val p = raw[maxOf(0, i - 1)]
-            val c = raw[i]
-            val n = raw[minOf(LIVE_WINDOW - 1, i + 1)]
+            val p = flat[maxOf(0, i - 1)]
+            val c = flat[i]
+            val n = flat[minOf(LIVE_WINDOW - 1, i + 1)]
             0.25f * p + 0.5f * c + 0.25f * n
         }
 
-        // Auto-orient upright using 1st/99th percentiles over the visible window
+        // Lock polarity once steady contact is established (never flip back and forth every 50 ms)
         val sorted = smoothed.sortedArray()
-        val p99 = sorted[(LIVE_WINDOW * 0.99).toInt().coerceIn(0, LIVE_WINDOW - 1)]
-        val p01 = sorted[(LIVE_WINDOW * 0.01).toInt().coerceIn(0, LIVE_WINDOW - 1)]
-        val flip = if (-p01 > p99 * 1.3f && -p01 > 0.12f) -1f else 1f
-        val peak = maxOf(abs(p99), abs(p01), 0.25f)
-        liveGain = if (liveGain <= 0f) peak else (liveGain * 0.85f + peak * 0.15f)
-        val denom = (liveGain * 1.25f).coerceAtLeast(0.30f)
+        val p98 = sorted[(LIVE_WINDOW * 0.98).toInt().coerceIn(0, LIVE_WINDOW - 1)]
+        val p02 = sorted[(LIVE_WINDOW * 0.02).toInt().coerceIn(0, LIVE_WINDOW - 1)]
+        if (lockedFlip == 0f && liveFilled >= 140 && maxOf(abs(p98), abs(p02)) > 0.20f) {
+            lockedFlip = if (-p02 > p98 * 1.35f) -1f else 1f
+        }
+        val flip = if (lockedFlip != 0f) lockedFlip else 1f
+
+        // Robust 99th/1st percentile peak (capped to ignore motion spikes) with noise floor + gentle slew
+        val targetGain = maxOf(abs(p98), abs(p02), 0.24f).coerceAtMost(2.5f)
+        liveGain = if (liveGain <= 0f) targetGain else (liveGain * 0.90f + targetGain * 0.10f)
+        val denom = (liveGain * 1.15f).coerceAtLeast(0.28f)
 
         val norm = FloatArray(LIVE_WINDOW) { i ->
-            ((smoothed[i] * flip) / denom).coerceIn(-1f, 1f)
+            val v = (smoothed[i] * flip) / denom
+            // Soft-limit extreme landing/motion spikes so normal beats stay steady
+            when {
+                v > 1f -> 1f
+                v < -1f -> -1f
+                else -> v
+            }
         }
 
         val rem = (LENGTH - seconds).roundToInt().coerceIn(0, LENGTH.toInt())
@@ -166,7 +187,9 @@ class Ecg {
             hpPrevY = y
             y
         }
-        decSum += hp
+        // Reject 50 Hz and 60 Hz mains hum BEFORE 5x decimation so it cannot alias into the 100 Hz stream
+        val clean = notch60.process(notch50.process(hp.toDouble())).toFloat()
+        decSum += clean
         decCount++
         if (decCount >= LIVE_DECIMATE) {
             liveRing[liveHead] = decSum / decCount
@@ -174,6 +197,48 @@ class Ecg {
             if (liveFilled < LIVE_WINDOW) liveFilled++
             decSum = 0f
             decCount = 0
+        }
+    }
+
+    private class BiquadNotch(sampleHz: Double, freqHz: Double, q: Double) {
+        private val b0: Double
+        private val b1: Double
+        private val b2: Double
+        private val a1: Double
+        private val a2: Double
+        private var x1 = 0.0
+        private var x2 = 0.0
+        private var y1 = 0.0
+        private var y2 = 0.0
+        private var init = false
+
+        init {
+            val w0 = 2.0 * PI * freqHz / sampleHz
+            val cosW0 = cos(w0)
+            val alpha = sin(w0) / (2.0 * q)
+            val a0 = 1.0 + alpha
+            b0 = 1.0 / a0
+            b1 = (-2.0 * cosW0) / a0
+            b2 = 1.0 / a0
+            a1 = (-2.0 * cosW0) / a0
+            a2 = (1.0 - alpha) / a0
+        }
+
+        fun reset() {
+            init = false
+            x1 = 0.0; x2 = 0.0; y1 = 0.0; y2 = 0.0
+        }
+
+        fun process(x0: Double): Double {
+            if (!init) {
+                init = true
+                x1 = x0; x2 = x0; y1 = x0; y2 = x0
+                return x0
+            }
+            val y0 = b0 * x0 + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+            x2 = x1; x1 = x0
+            y2 = y1; y1 = y0
+            return y0
         }
     }
 
@@ -202,12 +267,8 @@ class Ecg {
             i += step
         }
         val rate = hz / step
-        val detrended = withoutDrift(sub, rate, windowSec = 0.8f)
-        val sorted = detrended.sorted()
-        val up = sorted[(sorted.size * 0.99).toInt()]
-        val down = -sorted[(sorted.size * 0.01).toInt()]
-        val oriented = if (down > up * 1.3f) detrended.map { -it } else detrended
-        val peaks = detectRPeaks(oriented, rate)
+        val clean = prepareForPdf(sub, rate)
+        val peaks = detectRPeaks(clean, rate)
         if (peaks.size >= 4) {
             val rrs = peaks.zipWithNext { a, b -> (b - a) / rate }.filter { it in 0.30f..2.0f }
             if (rrs.size >= 3) {

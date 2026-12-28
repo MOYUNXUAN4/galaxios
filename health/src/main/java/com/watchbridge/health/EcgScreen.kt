@@ -328,25 +328,30 @@ private fun EcgRecordingScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(top = 18.dp, bottom = 14.dp, start = 12.dp, end = 12.dp),
+                .padding(top = 18.dp, bottom = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top bar: Live Heart Rate + 30s countdown
+            // Top centered status pill (safely inside the 12 o'clock circular chord)
             Row(
                 Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .background(Color(0xFF1A1417), RoundedCornerShape(16.dp))
+                    .border(
+                        1.dp,
+                        if (leadOn) SystemColors.Pink.copy(alpha = 0.35f) else Color(0xFF2C2C2E),
+                        RoundedCornerShape(16.dp)
+                    )
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Box(
                         Modifier
-                            .size(8.dp)
+                            .size(7.dp)
                             .background(
                                 if (leadOn) SystemColors.Pink.copy(alpha = pulseAlpha) else Color(0xFF4B5563),
                                 CircleShape
@@ -354,84 +359,81 @@ private fun EcgRecordingScreen(
                     )
                     Text(
                         text = snap?.liveHr?.let { "$it bpm" } ?: "-- bpm",
-                        fontSize = 15.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
                 }
+                Text("·", fontSize = 13.sp, color = Color(0xFF6B7280))
                 Text(
                     text = "${snap?.remainingSeconds ?: 30}s",
-                    fontSize = 15.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (leadOn) SystemColors.Pink else Color(0xFF9CA3AF)
                 )
             }
 
-            // Center real-time scrolling ECG waveform strip on dark medical grid
+            // Full-bleed equator ECG oscilloscope strip (no boxy corners sticking into the circular bezel)
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(108.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .height(86.dp)
                     .background(Color(0xFF10070A))
-                    .border(
-                        1.dp,
-                        if (leadOn) SystemColors.Pink.copy(alpha = 0.35f) else Color(0xFF262628),
-                        RoundedCornerShape(14.dp)
-                    )
             ) {
                 val wave = snap?.wave
-                Canvas(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 4.dp, vertical = 6.dp)
-                ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    // Subtle top & bottom crimson hairlines framing the equator strip
+                    val edgeColor = if (leadOn) SystemColors.Pink.copy(alpha = 0.38f) else Color(0xFF2C2C2E)
+                    drawLine(edgeColor, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
+                    drawLine(edgeColor, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
+
                     drawMedicalGrid()
                     if (wave != null && wave.size >= 2) {
                         val lineColor = if (leadOn) SystemColors.Pink else Color(0xFF6B7280)
                         drawEcgPath(
                             points = wave,
                             color = lineColor,
-                            strokeWidthPx = 2.2.dp.toPx(),
+                            strokeWidthPx = 2.0.dp.toPx(),
                             drawGlow = leadOn,
-                            drawCursor = leadOn
+                            drawCursor = leadOn,
+                            insetHorizontalPx = 10.dp.toPx()
                         )
                     } else {
-                        // Flat baseline before first sample arrives
                         val midY = size.height / 2f
                         drawLine(
                             color = Color(0xFF4B5563),
-                            start = Offset(0f, midY),
-                            end = Offset(size.width, midY),
+                            start = Offset(10.dp.toPx(), midY),
+                            end = Offset(size.width - 10.dp.toPx(), midY),
                             strokeWidth = 1.5.dp.toPx()
                         )
                     }
                 }
             }
 
-            // Bottom live guidance + compact Cancel pill
+            // Bottom centered guidance + compact Cancel pill (safely inside the 6 o'clock chord)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
                     text = going?.hint ?: stringResource(R.string.ecg_hint_ready),
-                    fontSize = 11.sp,
+                    fontSize = 10.5.sp,
+                    lineHeight = 13.sp,
                     color = Color(0xFFD1D5DB),
                     textAlign = TextAlign.Center,
                     maxLines = 2,
-                    modifier = Modifier.padding(horizontal = 14.dp)
+                    modifier = Modifier.padding(horizontal = 32.dp)
                 )
                 Box(
                     Modifier
                         .pressable(onClick = onCancel)
-                        .background(Color(0xFF262628), RoundedCornerShape(18.dp))
-                        .padding(horizontal = 18.dp, vertical = 6.dp),
+                        .background(Color(0xFF262628), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 16.dp, vertical = 5.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         stringResource(R.string.measure_cancel),
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White
                     )
@@ -670,19 +672,21 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawEcgPath(
     color: Color,
     strokeWidthPx: Float,
     drawGlow: Boolean = true,
-    drawCursor: Boolean = false
+    drawCursor: Boolean = false,
+    insetHorizontalPx: Float = 0f
 ) {
     if (points.size < 2) return
-    val w = size.width
+    val left = insetHorizontalPx
+    val w = (size.width - insetHorizontalPx * 2f).coerceAtLeast(1f)
     val h = size.height
     val midY = h * 0.56f
-    val amp = h * 0.42f
+    val amp = h * 0.38f
     val dx = w / (points.size - 1).toFloat()
 
     val path = Path()
     for (i in points.indices) {
-        val x = i * dx
-        val y = (midY - points[i] * amp).coerceIn(2f, h - 2f)
+        val x = left + i * dx
+        val y = (midY - points[i] * amp).coerceIn(4f, h - 4f)
         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
 
@@ -690,7 +694,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawEcgPath(
         drawPath(
             path = path,
             color = color.copy(alpha = 0.25f),
-            style = Stroke(width = strokeWidthPx * 2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            style = Stroke(width = strokeWidthPx * 2.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
     }
     drawPath(
@@ -700,10 +704,10 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawEcgPath(
     )
 
     if (drawCursor) {
-        val tipX = (points.size - 1) * dx
-        val tipY = (midY - points.last() * amp).coerceIn(3f, h - 3f)
-        drawCircle(color.copy(alpha = 0.35f), radius = 6.dp.toPx(), center = Offset(tipX, tipY))
-        drawCircle(Color.White, radius = 2.6.dp.toPx(), center = Offset(tipX, tipY))
+        val tipX = left + (points.size - 1) * dx
+        val tipY = (midY - points.last() * amp).coerceIn(5f, h - 5f)
+        drawCircle(color.copy(alpha = 0.35f), radius = 5.5.dp.toPx(), center = Offset(tipX, tipY))
+        drawCircle(Color.White, radius = 2.4.dp.toPx(), center = Offset(tipX, tipY))
     }
 }
 

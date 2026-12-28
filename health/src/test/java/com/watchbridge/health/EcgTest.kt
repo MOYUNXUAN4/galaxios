@@ -155,7 +155,9 @@ class EcgTest {
         val beatTimes = (0..10).map { 0.35f + it * rrSec }
         for (i in 0 until n) {
             val sec = i / sampleRate
-            var mv = 46.0f + 0.08f * sin(2.0 * PI * 0.25 * sec).toFloat() // Watch6-like 46 mV DC + breathing drift
+            // Watch6-like 46 mV DC + slow finger drift + 50 Hz mains hum
+            var mv = 46.0f + 0.4f * sin(2.0 * PI * 0.35 * sec).toFloat() +
+                0.25f * sin(2.0 * PI * 50.0 * sec).toFloat()
             for (bt in beatTimes) {
                 val dt = sec - bt
                 if (abs(dt) < 0.15f) {
