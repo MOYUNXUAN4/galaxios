@@ -328,48 +328,55 @@ private fun EcgRecordingScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(top = 18.dp, bottom = 14.dp),
+                .padding(top = 26.dp, bottom = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top centered status pill (safely inside the 12 o'clock circular chord)
+            // Floating Dynamic Island-style status pill (clears outer bezel arc with generous breathing room)
             Row(
                 Modifier
-                    .background(Color(0xFF1A1417), RoundedCornerShape(16.dp))
+                    .background(Color(0xFF151217), RoundedCornerShape(50))
                     .border(
                         1.dp,
-                        if (leadOn) SystemColors.Pink.copy(alpha = 0.35f) else Color(0xFF2C2C2E),
-                        RoundedCornerShape(16.dp)
+                        if (leadOn) SystemColors.Pink.copy(alpha = 0.55f) else Color(0xFF2E2A30),
+                        RoundedCornerShape(50)
                     )
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(horizontal = 11.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    Box(
-                        Modifier
-                            .size(7.dp)
-                            .background(
-                                if (leadOn) SystemColors.Pink.copy(alpha = pulseAlpha) else Color(0xFF4B5563),
-                                CircleShape
-                            )
+                    Text(
+                        text = "♥",
+                        fontSize = 11.sp,
+                        color = if (leadOn) SystemColors.Pink.copy(alpha = pulseAlpha) else Color(0xFF52525B)
                     )
                     Text(
-                        text = snap?.liveHr?.let { "$it bpm" } ?: "-- bpm",
+                        text = snap?.liveHr?.toString() ?: "--",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
+                    Text(
+                        text = "bpm",
+                        fontSize = 9.5.sp,
+                        color = Color(0xFF9CA3AF)
+                    )
                 }
-                Text("·", fontSize = 13.sp, color = Color(0xFF6B7280))
+                Box(
+                    Modifier
+                        .width(1.dp)
+                        .height(11.dp)
+                        .background(Color(0xFF3A353D))
+                )
                 Text(
                     text = "${snap?.remainingSeconds ?: 30}s",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (leadOn) SystemColors.Pink else Color(0xFF9CA3AF)
+                    color = if (leadOn) SystemColors.Pink else Color(0xFFA1A1AA)
                 )
             }
 
@@ -377,7 +384,7 @@ private fun EcgRecordingScreen(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(86.dp)
+                    .height(84.dp)
                     .background(Color(0xFF10070A))
             ) {
                 val wave = snap?.wave
