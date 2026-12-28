@@ -103,6 +103,17 @@ class MeasureActivity : ComponentActivity() {
                             onStart = { kind = it }
                         )
                         Kind.BREATHE -> Breathe(sensors, minutes, onReading = ::deliver, onClose = close)
+                        Kind.OXYGEN -> SpO2Flow(
+                            sensors = sensors,
+                            lastReading = lastReading(this, Kind.OXYGEN),
+                            isChinese = lang == "zh",
+                            onToggleLanguage = { zh ->
+                                lang = if (zh) "zh" else "en"
+                                saveLanguage(this, lang)
+                            },
+                            onReading = ::deliver,
+                            onClose = close
+                        )
                         else -> Measure(current, sensors, profile, onReading = ::deliver, onClose = close)
                     }
                 }
@@ -165,6 +176,18 @@ class MeasureActivity : ComponentActivity() {
                 prefs.getFloat(EXTRA_HEIGHT, 0f), prefs.getFloat(EXTRA_WEIGHT, 0f),
                 prefs.getBoolean(EXTRA_MALE, true), prefs.getInt(EXTRA_AGE, 30)
             ).takeIf { it.height > 50 && it.weight > 20 }
+        }
+
+        fun lastReading(context: Context, kind: Kind): Reading? {
+            val saved = context.getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getString("last_${kind.name}", null) ?: return null
+            return runCatching {
+                val json = JSONObject(saved)
+                val values = json.keys().asSequence().filter { it !in setOf("id", "kind", "at") }
+                    .mapNotNull { k -> (json.opt(k) as? Number)?.let { k to it } }
+                    .toMap()
+                Reading(kind, json.getLong("at") * 1000, values)
+            }.getOrNull()
         }
 
         fun lastReadings(context: Context): Map<Kind, String> {

@@ -20,4 +20,21 @@
     <string name="measure_last_fmt">上次：%1$s</string>
     <string name="lang_label">语言 / Language</string>
     <string name="lang_summary">简体中文（点按切换 English）</string>
+
+    <string name="spo2_title">血氧饱和度</string>
+    <string name="spo2_start_cta">开始测血氧</string>
+    <string name="spo2_last_reading">上次血氧</string>
+    <string name="spo2_report_title">血氧报告</string>
+    <string name="spo2_hint_ready">手臂平放桌面，手表略微上移并贴紧手腕，保持静止约 30 秒。</string>
+    <string name="spo2_hint_measuring">光学传感器采集中，请保持静止…</string>
+    <string name="spo2_hint_complete">测量完成</string>
+    <string name="spo2_zone_normal">正常 · 95–100%</string>
+    <string name="spo2_zone_borderline">偏低 · 90–94%</string>
+    <string name="spo2_zone_low">过低 · &lt;90%</string>
+    <string name="spo2_zone_normal_short">正常</string>
+    <string name="spo2_zone_borderline_short">偏低</string>
+    <string name="spo2_zone_low_short">过低</string>
+    <string name="spo2_pulse_label">脉率</string>
+    <string name="spo2_ref_label">正常参考</string>
+    <string name="spo2_measure_again">重新测量</string>
 </resources>

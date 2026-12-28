@@ -20,4 +20,21 @@
     <string name="measure_last_fmt">Last: %1$s</string>
     <string name="lang_label">Language</string>
     <string name="lang_summary">English (tap for 中文)</string>
+
+    <string name="spo2_title">Blood Oxygen</string>
+    <string name="spo2_start_cta">Measure SpO₂</string>
+    <string name="spo2_last_reading">Last SpO₂</string>
+    <string name="spo2_report_title">Blood Oxygen</string>
+    <string name="spo2_hint_ready">Rest your arm flat on a table with the watch snug above the wrist bone for ~30s.</string>
+    <string name="spo2_hint_measuring">Keep your wrist still…</string>
+    <string name="spo2_hint_complete">Reading complete</string>
+    <string name="spo2_zone_normal">Normal · 95–100%</string>
+    <string name="spo2_zone_borderline">Borderline · 90–94%</string>
+    <string name="spo2_zone_low">Low · Below 90%</string>
+    <string name="spo2_zone_normal_short">Normal</string>
+    <string name="spo2_zone_borderline_short">Borderline</string>
+    <string name="spo2_zone_low_short">Low</string>
+    <string name="spo2_pulse_label">Pulse</string>
+    <string name="spo2_ref_label">Typical</string>
+    <string name="spo2_measure_again">Measure Again</string>
 </resources>

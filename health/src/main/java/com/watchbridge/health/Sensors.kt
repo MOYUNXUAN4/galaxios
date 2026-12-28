@@ -25,7 +25,11 @@ import kotlin.math.sqrt
 
 /** What a measurement is doing. [progress] is 0 to 1. */
 sealed interface Measuring {
-    data class Going(val progress: Float, val hint: String?) : Measuring
+    data class Going(
+        val progress: Float,
+        val hint: String?,
+        val warning: Boolean = false
+    ) : Measuring
     data class Done(val reading: Reading) : Measuring
     data class Failed(val message: String) : Measuring
 }
@@ -126,11 +130,14 @@ class Sensors(private val context: Context) {
             val from = if (kind == Kind.HRV) locked.takeIf { it > 0 } ?: return 0f else started
             return ((System.currentTimeMillis() - from) / (length * 1000f)).coerceIn(0f, 0.99f)
         }
+        val zh = MeasureActivity.savedLanguage(context) == "zh"
         var hint: String? = when (kind) {
             Kind.HEART, Kind.HRV -> "Finding your pulse…"
+            Kind.OXYGEN -> if (zh) "手臂平放桌面，保持静止…" else "Rest arm on a table and keep still…"
             Kind.ECG -> "Rest a fingertip on the top key"
             else -> null
         }
+        var spo2Warning = false
 
         val service = try {
             service()
@@ -189,19 +196,39 @@ class Sensors(private val context: Context) {
 
         fun received(point: DataPoint) {
             when (kind) {
-                Kind.OXYGEN -> when (point.value(ValueKey.SpO2Set.STATUS)) {
-                    2 -> {
-                        val spo2 = point.value(ValueKey.SpO2Set.SPO2) ?: 0
-                        if (spo2 in 70..100) finish(buildMap {
-                            put("spo2", spo2)
-                            point.value(ValueKey.SpO2Set.HEART_RATE)?.takeIf { it in 30..220 }?.let { put("hr", it) }
-                            point.value(ValueKey.SpO2Set.ACCURACY_FLAG)?.let { put("accuracy", it) }
-                        }) else fail("That didn't give a clear reading. Try again")
+                Kind.OXYGEN -> {
+                    val isZh = MeasureActivity.savedLanguage(context) == "zh"
+                    when (point.value(ValueKey.SpO2Set.STATUS)) {
+                        2 -> {
+                            spo2Warning = false
+                            val spo2 = point.value(ValueKey.SpO2Set.SPO2) ?: 0
+                            if (spo2 in 70..100) finish(buildMap {
+                                put("spo2", spo2)
+                                point.value(ValueKey.SpO2Set.HEART_RATE)?.takeIf { it in 30..220 }?.let { put("hr", it) }
+                                point.value(ValueKey.SpO2Set.ACCURACY_FLAG)?.let { put("accuracy", it) }
+                            }) else fail(
+                                if (isZh) "未获得清晰读数，请静置手臂后重试"
+                                else "That didn't give a clear reading. Try again"
+                            )
+                        }
+                        0 -> {
+                            spo2Warning = false
+                            hint = if (isZh) "光学传感器采集中，请保持静止" else "Measuring blood oxygen… Hold still"
+                        }
+                        -4 -> {
+                            spo2Warning = true
+                            hint = if (isZh) "检测到晃动，请保持手臂静止" else "Keep your arm still"
+                        }
+                        -5 -> {
+                            spo2Warning = true
+                            hint = if (isZh) "请将手表上移并戴紧一点" else "Wear the watch a little higher and tighter"
+                        }
+                        -6 -> fail(
+                            if (isZh) "测量超时，请将手臂平放桌面重试"
+                            else "It took too long. Rest your arm on a table and try again"
+                        )
+                        else -> {}
                     }
-                    -4 -> hint = "Keep your arm still"
-                    -5 -> hint = "Wear the watch a little higher and tighter"
-                    -6 -> fail("It took too long. Rest your arm on a table and try again")
-                    else -> {}
                 }
                 Kind.SKIN -> if (point.value(ValueKey.SkinTemperatureSet.STATUS) == 0) {
                     val skin = point.value(ValueKey.SkinTemperatureSet.OBJECT_TEMPERATURE)
@@ -282,7 +309,7 @@ class Sensors(private val context: Context) {
         // The clock: progress, and the end of the measurements that run for a set time
         launch {
             while (true) {
-                delay(500)
+                delay(if (kind == Kind.OXYGEN) 200L else 500L)
                 val elapsed = (System.currentTimeMillis() - started) / 1000
                 when {
                     // One value every 5 seconds: the second is steadier than the first
@@ -330,6 +357,11 @@ class Sensors(private val context: Context) {
                             put("beats", clean.size)
                         })
                     }
+                    kind == Kind.OXYGEN && elapsed >= kind.seconds + 20 -> fail(
+                        if (MeasureActivity.savedLanguage(context) == "zh") "测量超时，请将手臂平放桌面并戴紧手表重试"
+                        else "It took too long. Rest your arm on a table and try again"
+                    )
+                    kind == Kind.OXYGEN -> trySend(Measuring.Going(progress(), hint, warning = spo2Warning))
                     kind != Kind.HRV && kind != Kind.HEART && elapsed >= kind.seconds + 20 -> fail(
                         if (kind == Kind.SKIN) "The watch couldn't read your skin temperature. Wear it snugly and try again"
                         else "It took too long. Try again"
