@@ -26,8 +26,13 @@
     <string name="spo2_last_reading">上次血氧</string>
     <string name="spo2_report_title">血氧报告</string>
     <string name="spo2_hint_ready">手臂平放桌面，手表略微上移并贴紧手腕，保持静止约 30 秒。</string>
-    <string name="spo2_hint_measuring">光学传感器采集中，请保持静止…</string>
+    <string name="spo2_hint_start">手臂平放桌面，保持静止…</string>
+    <string name="spo2_hint_measuring">光学传感器采集中，请保持静止</string>
+    <string name="spo2_hint_moved">检测到晃动，请保持手臂静止</string>
+    <string name="spo2_hint_tighter">请将手表上移并戴紧一点</string>
     <string name="spo2_hint_complete">测量完成</string>
+    <string name="spo2_fail_unclear">未获得清晰读数，请静置手臂后重试</string>
+    <string name="spo2_fail_timeout">测量超时，请将手臂平放桌面并戴紧手表重试</string>
     <string name="spo2_zone_normal">正常 · 95–100%</string>
     <string name="spo2_zone_borderline">偏低 · 90–94%</string>
     <string name="spo2_zone_low">过低 · &lt;90%</string>

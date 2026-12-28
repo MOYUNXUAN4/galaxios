@@ -2,6 +2,7 @@ package com.watchbridge.health
 
 import android.content.Context
 import android.util.Log
+import com.watchbridge.R
 import com.samsung.android.service.health.tracking.ConnectionListener
 import com.samsung.android.service.health.tracking.HealthTracker
 import com.samsung.android.service.health.tracking.HealthTrackerException
@@ -130,10 +131,10 @@ class Sensors(private val context: Context) {
             val from = if (kind == Kind.HRV) locked.takeIf { it > 0 } ?: return 0f else started
             return ((System.currentTimeMillis() - from) / (length * 1000f)).coerceIn(0f, 0.99f)
         }
-        val zh = MeasureActivity.savedLanguage(context) == "zh"
+        fun lstr(resId: Int): String = MeasureActivity.localizedContext(context).getString(resId)
         var hint: String? = when (kind) {
             Kind.HEART, Kind.HRV -> "Finding your pulse…"
-            Kind.OXYGEN -> if (zh) "手臂平放桌面，保持静止…" else "Rest arm on a table and keep still…"
+            Kind.OXYGEN -> lstr(R.string.spo2_hint_start)
             Kind.ECG -> "Rest a fingertip on the top key"
             else -> null
         }
@@ -197,7 +198,6 @@ class Sensors(private val context: Context) {
         fun received(point: DataPoint) {
             when (kind) {
                 Kind.OXYGEN -> {
-                    val isZh = MeasureActivity.savedLanguage(context) == "zh"
                     when (point.value(ValueKey.SpO2Set.STATUS)) {
                         2 -> {
                             spo2Warning = false
@@ -206,27 +206,21 @@ class Sensors(private val context: Context) {
                                 put("spo2", spo2)
                                 point.value(ValueKey.SpO2Set.HEART_RATE)?.takeIf { it in 30..220 }?.let { put("hr", it) }
                                 point.value(ValueKey.SpO2Set.ACCURACY_FLAG)?.let { put("accuracy", it) }
-                            }) else fail(
-                                if (isZh) "未获得清晰读数，请静置手臂后重试"
-                                else "That didn't give a clear reading. Try again"
-                            )
+                            }) else fail(lstr(R.string.spo2_fail_unclear))
                         }
                         0 -> {
                             spo2Warning = false
-                            hint = if (isZh) "光学传感器采集中，请保持静止" else "Measuring blood oxygen… Hold still"
+                            hint = lstr(R.string.spo2_hint_measuring)
                         }
                         -4 -> {
                             spo2Warning = true
-                            hint = if (isZh) "检测到晃动，请保持手臂静止" else "Keep your arm still"
+                            hint = lstr(R.string.spo2_hint_moved)
                         }
                         -5 -> {
                             spo2Warning = true
-                            hint = if (isZh) "请将手表上移并戴紧一点" else "Wear the watch a little higher and tighter"
+                            hint = lstr(R.string.spo2_hint_tighter)
                         }
-                        -6 -> fail(
-                            if (isZh) "测量超时，请将手臂平放桌面重试"
-                            else "It took too long. Rest your arm on a table and try again"
-                        )
+                        -6 -> fail(lstr(R.string.spo2_fail_timeout))
                         else -> {}
                     }
                 }
@@ -357,10 +351,7 @@ class Sensors(private val context: Context) {
                             put("beats", clean.size)
                         })
                     }
-                    kind == Kind.OXYGEN && elapsed >= kind.seconds + 20 -> fail(
-                        if (MeasureActivity.savedLanguage(context) == "zh") "测量超时，请将手臂平放桌面并戴紧手表重试"
-                        else "It took too long. Rest your arm on a table and try again"
-                    )
+                    kind == Kind.OXYGEN && elapsed >= kind.seconds + 20 -> fail(lstr(R.string.spo2_fail_timeout))
                     kind == Kind.OXYGEN -> trySend(Measuring.Going(progress(), hint, warning = spo2Warning))
                     kind != Kind.HRV && kind != Kind.HEART && elapsed >= kind.seconds + 20 -> fail(
                         if (kind == Kind.SKIN) "The watch couldn't read your skin temperature. Wear it snugly and try again"
