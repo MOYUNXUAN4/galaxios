@@ -6,12 +6,15 @@ import android.os.Vibrator
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +39,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
@@ -59,6 +65,7 @@ import com.watchbridge.ui.components.WatchList
 import com.watchbridge.ui.components.WatchScreen
 import com.watchbridge.ui.components.pressable
 import com.watchbridge.ui.theme.SystemColors
+import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -197,9 +204,9 @@ private fun BodyProfileEditor(
     onCancel: () -> Unit
 ) {
     var height by remember { mutableIntStateOf((initial?.height ?: 170f).roundToInt().coerceIn(100, 230)) }
-    // Store weight in tenths of kg (in 0.5 kg steps: 250..2000 -> index 0..350)
+    // Store weight in exact tenths of kg (0.1 kg precision: 25.0..200.0 kg -> 250..2000)
     var weightTenths by remember {
-        mutableIntStateOf((((initial?.weight ?: 65f) * 2f).roundToInt() * 5).coerceIn(250, 2000))
+        mutableIntStateOf(((initial?.weight ?: 65f) * 10f).roundToInt().coerceIn(250, 2000))
     }
     var male by remember { mutableStateOf(initial?.male ?: true) }
     var age by remember { mutableIntStateOf((initial?.age ?: 25).coerceIn(10, 99)) }
@@ -222,15 +229,11 @@ private fun BodyProfileEditor(
             )
         }
         ProfileField.WEIGHT -> {
-            val options = remember { (50..400).map { it * 5 } } // 25.0 kg .. 200.0 kg in 0.5 kg steps
-            RotaryWheelPickerScreen(
+            DualRotaryWeightPickerScreen(
                 title = stringResource(R.string.body_weight_label),
-                unit = "kg",
-                count = options.size,
-                initialIndex = ((weightTenths - 250) / 5).coerceIn(0, options.lastIndex),
-                format = { String.format(Locale.US, "%.1f", options[it] / 10f) },
-                onConfirm = { idx ->
-                    weightTenths = options[idx]
+                initialTenths = weightTenths,
+                onConfirm = { newTenths ->
+                    weightTenths = newTenths
                     activePicker = null
                 },
                 onBack = { activePicker = null }
@@ -334,7 +337,7 @@ private fun ProfileFieldRow(label: String, value: String, onClick: () -> Unit) {
 
 /**
  * Full-screen Samsung Clock / Samsung Health-style rotary number wheel.
- * Supports Watch6 Classic physical rotating bezel, crown, and touch swipe with haptic ticks.
+ * Supports Watch6 Classic physical rotating bezel, touch drag/swipe, AND tap-to-step with haptic ticks.
  */
 @OptIn(ExperimentalWearFoundationApi::class)
 @Composable
@@ -348,13 +351,14 @@ private fun RotaryWheelPickerScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val state = rememberPickerState(
         initialNumberOfOptions = count,
         initiallySelectedOption = initialIndex,
         repeatItems = false
     )
 
-    // Subtle haptic tick on every option change as user rotates bezel or swipes
+    // Subtle haptic tick on every option change as user rotates bezel or swipes/taps
     var lastTicked by remember { mutableIntStateOf(initialIndex) }
     LaunchedEffect(state.selectedOption) {
         if (state.selectedOption != lastTicked) {
@@ -371,31 +375,6 @@ private fun RotaryWheelPickerScreen(
             .background(Color.Black),
         contentAlignment = Alignment.Center
     ) {
-        // Subtle Samsung Watch outer bezel dial arc tracking current selection
-        Canvas(Modifier.fillMaxSize().padding(4.dp)) {
-            val stroke = 3.dp.toPx()
-            val inset = stroke / 2f
-            val arcSize = Size(size.width - stroke, size.height - stroke)
-            drawArc(
-                color = Color(0xFF1F2937),
-                startAngle = -60f,
-                sweepAngle = 120f,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(stroke, cap = StrokeCap.Round)
-            )
-            drawArc(
-                color = SystemColors.Green,
-                startAngle = -60f,
-                sweepAngle = (120f * fraction).coerceAtLeast(4f),
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(stroke, cap = StrokeCap.Round)
-            )
-        }
-
         Column(
             Modifier
                 .fillMaxSize()
@@ -431,13 +410,22 @@ private fun RotaryWheelPickerScreen(
                         contentDescription = title,
                         modifier = Modifier.fillMaxSize(),
                         separation = 6.dp,
+                        userScrollEnabled = true,
                         flingBehavior = PickerDefaults.flingBehavior(state)
                     ) { optionIndex ->
                         val selected = optionIndex == state.selectedOption
                         Box(
                             Modifier
                                 .fillMaxWidth()
-                                .height(52.dp),
+                                .height(52.dp)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
+                                    if (!selected) {
+                                        scope.launch { state.animateScrollToOption(optionIndex) }
+                                    }
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             Row(
@@ -497,6 +485,304 @@ private fun RotaryWheelPickerScreen(
                 }
             }
         }
+
+        // Drawn on top so Picker's top/bottom black fade never clips the outer bezel dial arc
+        BezelProgressArc(fraction = fraction)
+    }
+}
+
+/**
+ * Samsung Health-style dual-wheel Weight picker with 0.1 kg precision (whole kg + .0..9 tenths).
+ * Supports BOTH physical rotating bezel (switches seamlessly to whichever column you tap/touch)
+ * AND direct finger swipe/drag or tap-to-step on either wheel at any time.
+ */
+@OptIn(ExperimentalWearFoundationApi::class)
+@Composable
+private fun DualRotaryWeightPickerScreen(
+    title: String,
+    initialTenths: Int,
+    onConfirm: (Int) -> Unit,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val clamped = initialTenths.coerceIn(250, 2000)
+    val wholeOptions = remember { (25..200).toList() }
+    val tenthOptions = remember { (0..9).toList() }
+
+    val wholeState = rememberPickerState(
+        initialNumberOfOptions = wholeOptions.size,
+        initiallySelectedOption = (clamped / 10 - 25).coerceIn(0, wholeOptions.lastIndex),
+        repeatItems = false
+    )
+    val tenthState = rememberPickerState(
+        initialNumberOfOptions = tenthOptions.size,
+        initiallySelectedOption = (clamped % 10).coerceIn(0, 9),
+        repeatItems = false
+    )
+
+    // 0 = whole kg wheel has bezel focus, 1 = 0.1 kg decimal wheel has bezel focus
+    var activeCol by remember { mutableIntStateOf(0) }
+
+    var lastWhole by remember { mutableIntStateOf(wholeState.selectedOption) }
+    LaunchedEffect(wholeState.selectedOption) {
+        if (wholeState.selectedOption != lastWhole) {
+            lastWhole = wholeState.selectedOption
+            bodyHapticTick(context)
+        }
+    }
+    var lastTenth by remember { mutableIntStateOf(tenthState.selectedOption) }
+    LaunchedEffect(tenthState.selectedOption) {
+        if (tenthState.selectedOption != lastTenth) {
+            lastTenth = tenthState.selectedOption
+            bodyHapticTick(context)
+        }
+    }
+
+    val fraction = if (activeCol == 0) {
+        wholeState.selectedOption.toFloat() / (wholeOptions.size - 1).toFloat()
+    } else {
+        tenthState.selectedOption.toFloat() / 9f
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(top = 18.dp, bottom = 14.dp, start = 16.dp, end = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                "$title · kg",
+                style = MaterialTheme.typography.caption1,
+                fontWeight = FontWeight.SemiBold,
+                color = SystemColors.Green,
+                textAlign = TextAlign.Center
+            )
+
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Whole kg column (25..200)
+                Box(
+                    Modifier
+                        .width(86.dp)
+                        .fillMaxHeight()
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent(PointerEventPass.Initial)
+                                    activeCol = 0
+                                }
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    val focused = activeCol == 0
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .background(
+                                if (focused) SystemColors.Green.copy(alpha = 0.14f) else Color(0xFF1A1C20),
+                                RoundedCornerShape(16.dp)
+                            )
+                            .border(
+                                1.dp,
+                                if (focused) SystemColors.Green.copy(alpha = 0.55f) else Color(0xFF2C2C2E),
+                                RoundedCornerShape(16.dp)
+                            )
+                    )
+                    HierarchicalFocusCoordinator(requiresFocus = { activeCol == 0 }) {
+                        Picker(
+                            state = wholeState,
+                            contentDescription = title,
+                            modifier = Modifier.fillMaxSize(),
+                            separation = 6.dp,
+                            userScrollEnabled = true,
+                            flingBehavior = PickerDefaults.flingBehavior(wholeState)
+                        ) { idx ->
+                            val selected = idx == wholeState.selectedOption
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) {
+                                        activeCol = 0
+                                        if (!selected) {
+                                            scope.launch { wholeState.animateScrollToOption(idx) }
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "${wholeOptions[idx]}",
+                                    style = TextStyle(
+                                        fontSize = if (selected) 32.sp else 18.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (selected) Color.White else Color(0xFF6B7280),
+                                        textAlign = TextAlign.Center,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Decimal point separator
+                Text(
+                    text = ".",
+                    style = TextStyle(
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = SystemColors.Green,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    ),
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+
+                // Tenths column (.0 .. .9)
+                Box(
+                    Modifier
+                        .width(56.dp)
+                        .fillMaxHeight()
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent(PointerEventPass.Initial)
+                                    activeCol = 1
+                                }
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    val focused = activeCol == 1
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .background(
+                                if (focused) SystemColors.Green.copy(alpha = 0.14f) else Color(0xFF1A1C20),
+                                RoundedCornerShape(16.dp)
+                            )
+                            .border(
+                                1.dp,
+                                if (focused) SystemColors.Green.copy(alpha = 0.55f) else Color(0xFF2C2C2E),
+                                RoundedCornerShape(16.dp)
+                            )
+                    )
+                    HierarchicalFocusCoordinator(requiresFocus = { activeCol == 1 }) {
+                        Picker(
+                            state = tenthState,
+                            contentDescription = "$title 0.1",
+                            modifier = Modifier.fillMaxSize(),
+                            separation = 6.dp,
+                            userScrollEnabled = true,
+                            flingBehavior = PickerDefaults.flingBehavior(tenthState)
+                        ) { idx ->
+                            val selected = idx == tenthState.selectedOption
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) {
+                                        activeCol = 1
+                                        if (!selected) {
+                                            scope.launch { tenthState.animateScrollToOption(idx) }
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "${tenthOptions[idx]}",
+                                    style = TextStyle(
+                                        fontSize = if (selected) 32.sp else 18.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (selected) Color.White else Color(0xFF6B7280),
+                                        textAlign = TextAlign.Center,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .pressable(onClick = onBack)
+                        .background(Color(0xFF2C2C2E), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("✕", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .pressable {
+                            val whole = wholeOptions[wholeState.selectedOption]
+                            val tenth = tenthOptions[tenthState.selectedOption]
+                            onConfirm((whole * 10 + tenth).coerceIn(250, 2000))
+                        }
+                        .background(SystemColors.Green, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("✓", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                }
+            }
+        }
+
+        BezelProgressArc(fraction = fraction)
+    }
+}
+
+@Composable
+private fun BezelProgressArc(fraction: Float) {
+    Canvas(Modifier.fillMaxSize().padding(4.dp)) {
+        val stroke = 3.dp.toPx()
+        val inset = stroke / 2f
+        val arcSize = Size(size.width - stroke, size.height - stroke)
+        drawArc(
+            color = Color(0xFF1F2937),
+            startAngle = -60f,
+            sweepAngle = 120f,
+            useCenter = false,
+            topLeft = Offset(inset, inset),
+            size = arcSize,
+            style = Stroke(stroke, cap = StrokeCap.Round)
+        )
+        drawArc(
+            color = SystemColors.Green,
+            startAngle = -60f,
+            sweepAngle = (120f * fraction).coerceAtLeast(4f),
+            useCenter = false,
+            topLeft = Offset(inset, inset),
+            size = arcSize,
+            style = Stroke(stroke, cap = StrokeCap.Round)
+        )
     }
 }
 
