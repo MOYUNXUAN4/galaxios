@@ -129,6 +129,7 @@ class Sensors(private val context: Context) {
         var hint: String? = when (kind) {
             Kind.HEART, Kind.HRV -> "Finding your pulse…"
             Kind.ECG -> "Rest a fingertip on the top key"
+            Kind.BODY -> "Touch both keys with middle & ring fingers"
             else -> null
         }
 
@@ -156,7 +157,7 @@ class Sensors(private val context: Context) {
             return@callbackFlow
         }
         if (kind == Kind.BODY && profile == null) {
-            trySend(Measuring.Failed("Open Galaxios on the iPhone, so the watch gets your height and weight from Health"))
+            trySend(Measuring.Failed("Set your height, weight, sex, and age in Body Profile first"))
             close()
             return@callbackFlow
         }
@@ -168,6 +169,7 @@ class Sensors(private val context: Context) {
         val temperatures = mutableListOf<Pair<Float, Float>>()
         val ecg = Ecg()
         var leadOn = false
+        var biaProgress = 0f
 
         var ended = false
 
@@ -247,23 +249,36 @@ class Sensors(private val context: Context) {
                 }
                 Kind.BODY -> {
                     val status = point.value(ValueKey.BiaSet.STATUS)
+                    point.value(ValueKey.BiaSet.PROGRESS)?.let { raw ->
+                        val normalized = if (raw > 1f) raw / 100f else raw
+                        if (normalized > 0f) biaProgress = maxOf(biaProgress, normalized.coerceIn(0f, 0.99f))
+                    }
                     val fat = point.value(ValueKey.BiaSet.BODY_FAT_RATIO)
                     if (status == 0 && fat != null && fat > 0f) finish(buildMap {
-                        put("fat", fat)
-                        point.value(ValueKey.BiaSet.BODY_FAT_MASS)?.let { put("fatMass", it) }
-                        point.value(ValueKey.BiaSet.FAT_FREE_MASS)?.let { put("lean", it) }
-                        point.value(ValueKey.BiaSet.SKELETAL_MUSCLE_MASS)?.let { put("muscle", it) }
-                        point.value(ValueKey.BiaSet.TOTAL_BODY_WATER)?.let { put("water", it) }
-                        point.value(ValueKey.BiaSet.BASAL_METABOLIC_RATE)?.let { put("bmr", it) }
-                        put("weight", profile!!.weight)
+                        put("fat", fat.round1())
+                        point.value(ValueKey.BiaSet.BODY_FAT_MASS)?.takeIf { it > 0f }?.let { put("fatMass", it.round1()) }
+                        point.value(ValueKey.BiaSet.FAT_FREE_MASS)?.takeIf { it > 0f }?.let { put("lean", it.round1()) }
+                        point.value(ValueKey.BiaSet.FAT_FREE_RATIO)?.takeIf { it > 0f }?.let { put("leanPct", it.round1()) }
+                        point.value(ValueKey.BiaSet.SKELETAL_MUSCLE_MASS)?.takeIf { it > 0f }?.let { put("muscle", it.round1()) }
+                        point.value(ValueKey.BiaSet.SKELETAL_MUSCLE_RATIO)?.takeIf { it > 0f }?.let { put("musclePct", it.round1()) }
+                        point.value(ValueKey.BiaSet.TOTAL_BODY_WATER)?.takeIf { it > 0f }?.let { put("water", it.round1()) }
+                        point.value(ValueKey.BiaSet.BASAL_METABOLIC_RATE)?.takeIf { it > 0f }?.let { put("bmr", it.roundToInt()) }
+                        point.value(ValueKey.BiaSet.BODY_IMPEDANCE_MAGNITUDE)?.takeIf { it > 0f }?.let { put("impedance", it.round1()) }
+                        point.value(ValueKey.BiaSet.BODY_IMPEDANCE_DEGREE)?.takeIf { it != 0f }?.let { put("phaseAngle", it.round1()) }
+                        put("weight", profile!!.weight.round1())
+                        put("height", profile.height.round1())
+                        BodyComposition.bmi(profile.height, profile.weight)?.let { put("bmi", it) }
+                        put("age", profile.age)
+                        put("male", if (profile.male) 1 else 0)
                     }) else hint = when (status) {
+                        0 -> "Measuring… Keep still"
                         4, 10 -> "Wear the watch tighter"
-                        7, 8, 9 -> "Keep a finger on each key"
+                        7, 8, 9 -> "Keep middle & ring fingers on both keys"
                         11 -> "Your fingers are dry. Moisten them a little"
                         14 -> "Don't let your hands touch"
                         15 -> "Touch only the keys, not the case"
                         13, 17 -> "Hold still and try again"
-                        18 -> "Check your height and weight in Health on the iPhone"
+                        18 -> "Check your height, weight, sex, and age in Body Profile"
                         else -> hint
                     }
                 }
@@ -330,6 +345,10 @@ class Sensors(private val context: Context) {
                             put("beats", clean.size)
                         })
                     }
+                    kind == Kind.BODY && elapsed >= kind.seconds + 30 -> fail(
+                        "It took too long. Moisten fingertips slightly, keep arms apart, and try again"
+                    )
+                    kind == Kind.BODY -> trySend(Measuring.Going(if (biaProgress > 0f) biaProgress else progress(), hint))
                     kind != Kind.HRV && kind != Kind.HEART && elapsed >= kind.seconds + 20 -> fail(
                         if (kind == Kind.SKIN) "The watch couldn't read your skin temperature. Wear it snugly and try again"
                         else "It took too long. Try again"

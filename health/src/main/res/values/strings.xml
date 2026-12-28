@@ -20,4 +20,34 @@
     <string name="measure_last_fmt">Last: %1$s</string>
     <string name="lang_label">Language</string>
     <string name="lang_summary">English (tap for 中文)</string>
+
+    <string name="body_profile_title">Body Profile</string>
+    <string name="body_profile_setup_hint">Set your height, weight, sex, and age on the watch to measure Body Composition.</string>
+    <string name="body_height_label">Height</string>
+    <string name="body_weight_label">Weight</string>
+    <string name="body_age_label">Age</string>
+    <string name="body_sex_label">Sex</string>
+    <string name="body_sex_male">Male</string>
+    <string name="body_sex_female">Female</string>
+    <string name="body_save_measure">Save &amp; Continue</string>
+    <string name="body_edit_profile">Edit Profile</string>
+    <string name="body_last_report">Last Report</string>
+    <string name="body_report_title">Body Report</string>
+    <string name="body_zone_low">Low</string>
+    <string name="body_zone_normal">Standard</string>
+    <string name="body_zone_high">High</string>
+    <string name="body_type_d">D-Type · Athletic</string>
+    <string name="body_type_i">I-Type · Balanced</string>
+    <string name="body_type_c">C-Type · Higher Fat</string>
+    <string name="body_metric_weight_bmi">Weight &amp; BMI</string>
+    <string name="body_metric_muscle">Skeletal Muscle</string>
+    <string name="body_metric_fat">Body Fat</string>
+    <string name="body_metric_water">Body Water</string>
+    <string name="body_metric_lean">Fat-Free Mass</string>
+    <string name="body_metric_bmr">Basal Metabolic Rate</string>
+    <string name="body_metric_impedance">Bioimpedance</string>
+    <string name="body_synced_detail">Full report synced to iPhone</string>
+    <string name="body_measure_again">Measure Again</string>
+    <string name="body_profile_fmt">%1$.0f cm · %2$.1f kg · %3$s · %4$dy</string>
+    <string name="body_hint_start">Hold arms away from your body and rest middle &amp; ring fingers on both keys.</string>
 </resources>

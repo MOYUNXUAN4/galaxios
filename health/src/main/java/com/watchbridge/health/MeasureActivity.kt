@@ -62,7 +62,7 @@ import org.json.JSONObject
 class MeasureActivity : ComponentActivity() {
     private lateinit var sensors: Sensors
     private var kind by mutableStateOf<Kind?>(null)
-    private var profile: Profile? = null
+    private var profile by mutableStateOf<Profile?>(null)
     /** For breathing, when the iPhone chose. */
     private var minutes = 0
     private val askSensors = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -103,6 +103,17 @@ class MeasureActivity : ComponentActivity() {
                             onStart = { kind = it }
                         )
                         Kind.BREATHE -> Breathe(sensors, minutes, onReading = ::deliver, onClose = close)
+                        Kind.BODY -> BodyCompositionFlow(
+                            sensors = sensors,
+                            profile = profile,
+                            lastReading = lastBodyReading(this),
+                            onSaveProfile = { updated ->
+                                saveProfile(this, updated, fromWatch = true)
+                                profile = updated
+                            },
+                            onReading = ::deliver,
+                            onClose = close
+                        )
                         else -> Measure(current, sensors, profile, onReading = ::deliver, onClose = close)
                     }
                 }
@@ -123,12 +134,22 @@ class MeasureActivity : ComponentActivity() {
 
     private fun read(intent: Intent) {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        if (intent.hasExtra(EXTRA_HEIGHT)) prefs.edit()
-            .putFloat(EXTRA_HEIGHT, intent.getFloatExtra(EXTRA_HEIGHT, 0f))
-            .putFloat(EXTRA_WEIGHT, intent.getFloatExtra(EXTRA_WEIGHT, 0f))
-            .putBoolean(EXTRA_MALE, intent.getBooleanExtra(EXTRA_MALE, true))
-            .putInt(EXTRA_AGE, intent.getIntExtra(EXTRA_AGE, 30))
-            .apply()
+        if (intent.hasExtra(EXTRA_HEIGHT)) {
+            val h = intent.getFloatExtra(EXTRA_HEIGHT, 0f)
+            val w = intent.getFloatExtra(EXTRA_WEIGHT, 0f)
+            val m = intent.getBooleanExtra(EXTRA_MALE, true)
+            val a = intent.getIntExtra(EXTRA_AGE, 30)
+            if (h > 50f && w > 20f) {
+                val incomingSig = "%.1f/%.1f/%b/%d".format(Locale.US, h, w, m, a)
+                val lastPhoneSig = prefs.getString(KEY_PHONE_PROFILE_SIG, null)
+                val watchEdited = prefs.getBoolean(KEY_PROFILE_FROM_WATCH, false)
+                // Accept iPhone profile if user hasn't edited on watch, or if iPhone profile actually changed
+                if (!watchEdited || incomingSig != lastPhoneSig) {
+                    saveProfile(this, Profile(h, w, m, a), fromWatch = false)
+                    prefs.edit().putString(KEY_PHONE_PROFILE_SIG, incomingSig).apply()
+                }
+            }
+        }
         profile = profile(this)
         minutes = intent.getIntExtra(EXTRA_MINUTES, 0)
         intent.getStringExtra(EXTRA_KIND)?.let { name -> Kind.entries.firstOrNull { it.name.equals(name, true) && it.onDemand } }
@@ -150,6 +171,8 @@ class MeasureActivity : ComponentActivity() {
         const val EXTRA_MINUTES = "minutes"
         private const val PREFS = "health"
         private const val KEY_LANG = "lang"
+        private const val KEY_PROFILE_FROM_WATCH = "profile_from_watch"
+        private const val KEY_PHONE_PROFILE_SIG = "phone_profile_sig"
 
         /** Defaults to English ("en") regardless of watch locale; user can toggle to "zh" in Menu. */
         fun savedLanguage(context: Context): String =
@@ -159,12 +182,34 @@ class MeasureActivity : ComponentActivity() {
             context.getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_LANG, lang).apply()
         }
 
+        fun saveProfile(context: Context, p: Profile, fromWatch: Boolean) {
+            context.getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putFloat(EXTRA_HEIGHT, p.height)
+                .putFloat(EXTRA_WEIGHT, p.weight)
+                .putBoolean(EXTRA_MALE, p.male)
+                .putInt(EXTRA_AGE, p.age)
+                .putBoolean(KEY_PROFILE_FROM_WATCH, fromWatch)
+                .apply()
+        }
+
         fun profile(context: Context): Profile? {
             val prefs = context.getSharedPreferences(PREFS, MODE_PRIVATE)
             return Profile(
                 prefs.getFloat(EXTRA_HEIGHT, 0f), prefs.getFloat(EXTRA_WEIGHT, 0f),
                 prefs.getBoolean(EXTRA_MALE, true), prefs.getInt(EXTRA_AGE, 30)
             ).takeIf { it.height > 50 && it.weight > 20 }
+        }
+
+        fun lastBodyReading(context: Context): Reading? {
+            val saved = context.getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getString("last_${Kind.BODY.name}", null) ?: return null
+            return runCatching {
+                val json = JSONObject(saved)
+                val values = json.keys().asSequence().filter { it !in setOf("id", "kind", "at") }
+                    .mapNotNull { k -> (json.opt(k) as? Number)?.let { k to it } }
+                    .toMap()
+                Reading(Kind.BODY, json.getLong("at") * 1000, values)
+            }.getOrNull()
         }
 
         fun lastReadings(context: Context): Map<Kind, String> {
