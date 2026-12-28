@@ -6,6 +6,11 @@
     <string name="ecg_last_recording">上次心电图</string>
     <string name="ecg_report_title">心电图报告</string>
     <string name="ecg_hint_ready">手臂平放桌面，另一只手指尖轻触手表上方按键 30 秒。</string>
+    <string name="ecg_hint_touch_key">手臂平放桌面，指尖轻触上方按键</string>
+    <string name="ecg_hint_settling">信号稳定中… 请保持轻触</string>
+    <string name="ecg_hint_recording">记录中… 请保持静止</string>
+    <string name="ecg_hint_keep_finger">手指离开，请轻触上方按键</string>
+    <string name="ecg_fail_no_finger">未检测到指尖接触，请将指尖轻触上方按键重试</string>
     <string name="ecg_strip_caption">I 导联 · 25 mm/s · 左右滑动查看波形 ↔</string>
     <string name="ecg_beats_fmt">共 %1$d 次心搏</string>
     <string name="ecg_range_fmt">%1$d–%2$d 次/分</string>

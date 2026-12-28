@@ -189,6 +189,12 @@ class MeasureActivity : ComponentActivity() {
         fun savedLanguage(context: Context): String =
             context.getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_LANG, "en") ?: "en"
 
+        fun localizedContext(context: Context): Context {
+            val cfg = Configuration(context.resources.configuration)
+            cfg.setLocale(if (savedLanguage(context) == "zh") Locale.SIMPLIFIED_CHINESE else Locale.ENGLISH)
+            return context.createConfigurationContext(cfg)
+        }
+
         fun saveLanguage(context: Context, lang: String) {
             context.getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_LANG, lang).apply()
         }

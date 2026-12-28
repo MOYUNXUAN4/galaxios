@@ -2,6 +2,7 @@ package com.watchbridge.health
 
 import android.content.Context
 import android.util.Log
+import com.watchbridge.R
 import com.samsung.android.service.health.tracking.ConnectionListener
 import com.samsung.android.service.health.tracking.HealthTracker
 import com.samsung.android.service.health.tracking.HealthTrackerException
@@ -130,10 +131,10 @@ class Sensors(private val context: Context) {
             val from = if (kind == Kind.HRV) locked.takeIf { it > 0 } ?: return 0f else started
             return ((System.currentTimeMillis() - from) / (length * 1000f)).coerceIn(0f, 0.99f)
         }
-        val zh = MeasureActivity.savedLanguage(context) == "zh"
+        fun lstr(resId: Int): String = MeasureActivity.localizedContext(context).getString(resId)
         var hint: String? = when (kind) {
             Kind.HEART, Kind.HRV -> "Finding your pulse…"
-            Kind.ECG -> if (zh) "手臂平放桌面，指尖轻触上方按键" else "Rest a fingertip on the top key"
+            Kind.ECG -> lstr(R.string.ecg_hint_touch_key)
             else -> null
         }
 
@@ -223,21 +224,12 @@ class Sensors(private val context: Context) {
                     }
                     val on = leadOn
                     val mv = point.value(ValueKey.EcgSet.ECG_MV)
-                    val isZh = MeasureActivity.savedLanguage(context) == "zh"
                     if (on && mv != null) {
                         ecg.add(point.timestamp, mv)
-                        hint = if (ecg.started) {
-                            if (isZh) "记录中… 请保持静止" else "Recording… Keep finger still"
-                        } else {
-                            if (isZh) "信号稳定中… 请保持轻触" else "Settling signal… Hold still"
-                        }
+                        hint = lstr(if (ecg.started) R.string.ecg_hint_recording else R.string.ecg_hint_settling)
                     } else {
                         ecg.touchLost()
-                        hint = if (ecg.started) {
-                            if (isZh) "手指离开，请轻触上方按键" else "Keep your finger on the top key"
-                        } else {
-                            if (isZh) "手臂平放桌面，指尖轻触上方按键" else "Rest a fingertip on the top key"
-                        }
+                        hint = lstr(if (ecg.started) R.string.ecg_hint_keep_finger else R.string.ecg_hint_touch_key)
                     }
                 }
                 Kind.NIGHT, Kind.SWEAT -> {}
@@ -322,10 +314,7 @@ class Sensors(private val context: Context) {
                         close()
                     } ?: fail("The recording wasn't clear. Rest your arm on a table and try again")
                     kind == Kind.ECG && !ecg.started && elapsed >= 60 ->
-                        fail(
-                            if (MeasureActivity.savedLanguage(context) == "zh") "未检测到指尖接触，请将指尖轻触上方按键重试"
-                            else "The watch didn't feel your finger. Rest a fingertip on the top key and try again"
-                        )
+                        fail(lstr(R.string.ecg_fail_no_finger))
                     kind == Kind.ECG -> trySend(Measuring.Going(ecg.progress, hint, ecg.liveSnapshot(leadOn)))
                     kind == Kind.BREATHE && elapsed >= length -> {
                         val clean = steady(beats)

@@ -6,6 +6,11 @@
     <string name="ecg_last_recording">Last ECG</string>
     <string name="ecg_report_title">ECG Report</string>
     <string name="ecg_hint_ready">Rest your arm on a table and touch the top key with a fingertip for 30s.</string>
+    <string name="ecg_hint_touch_key">Rest a fingertip on the top key</string>
+    <string name="ecg_hint_settling">Settling signal… Hold still</string>
+    <string name="ecg_hint_recording">Recording… Keep finger still</string>
+    <string name="ecg_hint_keep_finger">Keep your finger on the top key</string>
+    <string name="ecg_fail_no_finger">The watch didn\'t feel your finger. Rest a fingertip on the top key and try again</string>
     <string name="ecg_strip_caption">Lead I · 25 mm/s · Swipe strip ↔</string>
     <string name="ecg_beats_fmt">%1$d beats</string>
     <string name="ecg_range_fmt">%1$d–%2$d bpm</string>
