@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -418,8 +420,8 @@ private fun RotaryWheelPickerScreen(
                 // Center highlight pill behind active number (Samsung timer look)
                 Box(
                     Modifier
-                        .fillMaxWidth(0.78f)
-                        .height(50.dp)
+                        .fillMaxWidth(0.76f)
+                        .height(54.dp)
                         .background(SystemColors.Green.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
                         .border(1.dp, SystemColors.Green.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
                 )
@@ -432,26 +434,39 @@ private fun RotaryWheelPickerScreen(
                         flingBehavior = PickerDefaults.flingBehavior(state)
                     ) { optionIndex ->
                         val selected = optionIndex == state.selectedOption
-                        Row(
-                            verticalAlignment = Alignment.Bottom,
-                            horizontalArrangement = Arrangement.Center
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(52.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = format(optionIndex),
-                                fontSize = if (selected) 34.sp else 19.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (selected) Color.White else Color(0xFF6B7280),
-                                textAlign = TextAlign.Center
-                            )
-                            if (selected && unit.isNotEmpty()) {
-                                Spacer(Modifier.width(3.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
                                 Text(
-                                    text = unit,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = SystemColors.Green,
-                                    modifier = Modifier.padding(bottom = 5.dp)
+                                    text = format(optionIndex),
+                                    style = TextStyle(
+                                        fontSize = if (selected) 34.sp else 20.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (selected) Color.White else Color(0xFF6B7280),
+                                        textAlign = TextAlign.Center,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                                    )
                                 )
+                                if (selected && unit.isNotEmpty()) {
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = unit,
+                                        style = TextStyle(
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = SystemColors.Green,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                                        ),
+                                        modifier = Modifier.padding(top = 10.dp)
+                                    )
+                                }
                             }
                         }
                     }
