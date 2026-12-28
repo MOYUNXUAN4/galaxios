@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,6 +63,8 @@ import org.json.JSONObject
 class MeasureActivity : ComponentActivity() {
     private lateinit var sensors: Sensors
     private var kind by mutableStateOf<Kind?>(null)
+    private var bodyMode by mutableStateOf<String?>(null)
+    private var launchToken by mutableIntStateOf(0)
     private var profile by mutableStateOf<Profile?>(null)
     /** For breathing, when the iPhone chose. */
     private var minutes = 0
@@ -99,17 +102,30 @@ class MeasureActivity : ComponentActivity() {
                             onToggleLanguage = { zh ->
                                 lang = if (zh) "zh" else "en"
                                 saveLanguage(this, lang)
+                                BodyCompositionTileService.requestUpdate(this)
                             },
-                            onStart = { kind = it }
+                            onStart = {
+                                bodyMode = null
+                                kind = it
+                            }
                         )
                         Kind.BREATHE -> Breathe(sensors, minutes, onReading = ::deliver, onClose = close)
                         Kind.BODY -> BodyCompositionFlow(
                             sensors = sensors,
                             profile = profile,
                             lastReading = lastBodyReading(this),
+                            initialMode = bodyMode,
+                            launchToken = launchToken,
+                            isChinese = lang == "zh",
+                            onToggleLanguage = { zh ->
+                                lang = if (zh) "zh" else "en"
+                                saveLanguage(this, lang)
+                                BodyCompositionTileService.requestUpdate(this)
+                            },
                             onSaveProfile = { updated ->
                                 saveProfile(this, updated, fromWatch = true)
                                 profile = updated
+                                BodyCompositionTileService.requestUpdate(this)
                             },
                             onReading = ::deliver,
                             onClose = close
@@ -152,11 +168,18 @@ class MeasureActivity : ComponentActivity() {
         }
         profile = profile(this)
         minutes = intent.getIntExtra(EXTRA_MINUTES, 0)
+        bodyMode = intent.getStringExtra(EXTRA_BODY_MODE)
+        launchToken++
         intent.getStringExtra(EXTRA_KIND)?.let { name -> Kind.entries.firstOrNull { it.name.equals(name, true) && it.onDemand } }
             ?.let { kind = it }
     }
 
-    private fun deliver(reading: Reading) = Galaxios.deliver(this, reading)
+    private fun deliver(reading: Reading) {
+        Galaxios.deliver(this, reading)
+        if (reading.kind == Kind.BODY) {
+            BodyCompositionTileService.requestUpdate(this)
+        }
+    }
 
     companion object {
         const val GALAXIOS = "com.watchbridge"
@@ -164,6 +187,7 @@ class MeasureActivity : ComponentActivity() {
         const val PERMISSION_READINGS = "com.watchbridge.permission.HEALTH_READINGS"
         const val EXTRA_READING = "reading"
         const val EXTRA_KIND = "kind"
+        const val EXTRA_BODY_MODE = "body_mode"
         const val EXTRA_HEIGHT = "height"
         const val EXTRA_WEIGHT = "weight"
         const val EXTRA_MALE = "male"

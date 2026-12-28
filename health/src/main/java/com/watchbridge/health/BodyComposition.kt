@@ -6,6 +6,47 @@ enum class RangeZone { LOW, NORMAL, HIGH }
 
 enum class BodyType { C_SHAPE, I_SHAPE, D_SHAPE }
 
+enum class ContactStability(val code: Int) {
+    SHAKY(0),
+    FAIR(1),
+    STABLE(2);
+
+    companion object {
+        fun fromCode(code: Int?): ContactStability? = entries.firstOrNull { it.code == code }
+    }
+}
+
+/** One raw steady-state BIA frame emitted by Samsung's BIA_ON_DEMAND tracker. */
+data class BiaSample(
+    val fatPct: Float,
+    val fatMassKg: Float? = null,
+    val leanKg: Float? = null,
+    val leanPct: Float? = null,
+    val muscleKg: Float? = null,
+    val musclePct: Float? = null,
+    val waterKg: Float? = null,
+    val bmrKcal: Float? = null,
+    val impedanceOhm: Float? = null,
+    val phaseAngleDeg: Float? = null
+)
+
+/** Steady-state multi-frame fused BIA result with contact stability rating. */
+data class BiaFusedResult(
+    val fatPct: Float,
+    val fatMassKg: Float?,
+    val leanKg: Float?,
+    val leanPct: Float?,
+    val muscleKg: Float?,
+    val musclePct: Float?,
+    val waterKg: Float?,
+    val bmrKcal: Int?,
+    val impedanceOhm: Float?,
+    val phaseAngleDeg: Float?,
+    val impedanceSpreadOhm: Float?,
+    val stability: ContactStability,
+    val sampleCount: Int
+)
+
 data class MetricRange(
     val low: Float,
     val high: Float,
@@ -51,6 +92,8 @@ data class BodySummary(
     val bmrKcal: Int?,
     val impedanceOhm: Float?,
     val phaseAngleDeg: Float?,
+    val stability: ContactStability? = null,
+    val impedanceSpreadOhm: Float? = null,
     val bmiZone: RangeZone?,
     val fatZone: RangeZone,
     val muscleZone: RangeZone?,
@@ -113,6 +156,8 @@ object BodyComposition {
         val bmrKcal = values["bmr"]?.toFloat()?.roundToInt()?.takeIf { it > 0 }
         val impedanceOhm = values["impedance"]?.toFloat()?.takeIf { it > 0f }
         val phaseAngleDeg = values["phaseAngle"]?.toFloat()?.takeIf { it != 0f }
+        val stability = ContactStability.fromCode(values["stability"]?.toInt())
+        val impedanceSpreadOhm = values["impSpread"]?.toFloat()?.takeIf { it >= 0f }
 
         val bmiZone = bmiVal?.let { BMI_RANGE.zone(it) }
         val fatZone = fatRange(male).zone(fatPct)
@@ -137,11 +182,72 @@ object BodyComposition {
             bmrKcal = bmrKcal,
             impedanceOhm = impedanceOhm,
             phaseAngleDeg = phaseAngleDeg,
+            stability = stability,
+            impedanceSpreadOhm = impedanceSpreadOhm,
             bmiZone = bmiZone,
             fatZone = fatZone,
             muscleZone = muscleZone,
             waterZone = waterZone,
             bodyType = bodyType
+        )
+    }
+
+    /**
+     * Fuses steady-state BIA frames (progress >= 45%) using a trimmed median to eliminate
+     * end-of-scan finger-twitch jitter and grades electrode contact stability from impedance spread.
+     */
+    fun fuseSteadySamples(samples: List<BiaSample>): BiaFusedResult? {
+        val valid = samples.filter { s ->
+            s.fatPct in 2f..70f && (s.impedanceOhm == null || s.impedanceOhm in 100f..1500f)
+        }
+        if (valid.isEmpty()) return null
+
+        val rawImps = valid.mapNotNull { it.impedanceOhm }
+        val spread = if (rawImps.size >= 2) {
+            ((rawImps.max() - rawImps.min()) * 10f).roundToInt() / 10f
+        } else null
+
+        val stability = when {
+            spread == null -> ContactStability.STABLE
+            spread <= 10.0f -> ContactStability.STABLE
+            spread <= 25.0f -> ContactStability.FAIR
+            else -> ContactStability.SHAKY
+        }
+
+        val trimmed = if (valid.size >= 4) {
+            val sorted = if (rawImps.size == valid.size) {
+                valid.sortedBy { it.impedanceOhm!! }
+            } else {
+                valid.sortedBy { it.fatPct }
+            }
+            sorted.subList(1, sorted.size - 1)
+        } else {
+            valid
+        }
+
+        fun median1(values: List<Float>): Float? {
+            if (values.isEmpty()) return null
+            val s = values.sorted()
+            val mid = s.size / 2
+            val raw = if (s.size % 2 == 1) s[mid] else (s[mid - 1] + s[mid]) / 2f
+            return (raw * 10f).roundToInt() / 10f
+        }
+
+        val fat = median1(trimmed.map { it.fatPct }) ?: return null
+        return BiaFusedResult(
+            fatPct = fat,
+            fatMassKg = median1(trimmed.mapNotNull { it.fatMassKg?.takeIf { v -> v > 0f } }),
+            leanKg = median1(trimmed.mapNotNull { it.leanKg?.takeIf { v -> v > 0f } }),
+            leanPct = median1(trimmed.mapNotNull { it.leanPct?.takeIf { v -> v > 0f } }),
+            muscleKg = median1(trimmed.mapNotNull { it.muscleKg?.takeIf { v -> v > 0f } }),
+            musclePct = median1(trimmed.mapNotNull { it.musclePct?.takeIf { v -> v > 0f } }),
+            waterKg = median1(trimmed.mapNotNull { it.waterKg?.takeIf { v -> v > 0f } }),
+            bmrKcal = median1(trimmed.mapNotNull { it.bmrKcal?.takeIf { v -> v > 0f } })?.roundToInt(),
+            impedanceOhm = median1(trimmed.mapNotNull { it.impedanceOhm?.takeIf { v -> v > 0f } }),
+            phaseAngleDeg = median1(trimmed.mapNotNull { it.phaseAngleDeg?.takeIf { v -> v != 0f } }),
+            impedanceSpreadOhm = spread,
+            stability = stability,
+            sampleCount = valid.size
         )
     }
 }

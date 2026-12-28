@@ -71,4 +71,34 @@ class BodyCompositionTest {
         assertEquals(RangeZone.NORMAL, female.muscleZone)
         assertEquals(BodyType.I_SHAPE, female.bodyType)
     }
+
+    @Test
+    fun steadyStateFusionDropsEndJitterAndRatesStability() {
+        // Simulates real Watch6 steady-state plateau (prog >= 0.45) with a noisy final-frame twitch
+        val samples = listOf(
+            BiaSample(fatPct = 31.4f, muscleKg = 27.6f, impedanceOhm = 704.5f, phaseAngleDeg = -5.4f),
+            BiaSample(fatPct = 31.5f, muscleKg = 27.5f, impedanceOhm = 705.2f, phaseAngleDeg = -5.4f),
+            BiaSample(fatPct = 31.5f, muscleKg = 27.5f, impedanceOhm = 706.8f, phaseAngleDeg = -5.4f),
+            BiaSample(fatPct = 31.5f, muscleKg = 27.5f, impedanceOhm = 707.2f, phaseAngleDeg = -5.3f),
+            BiaSample(fatPct = 33.9f, muscleKg = 26.1f, impedanceOhm = 790.0f, phaseAngleDeg = -7.8f) // twitch outlier
+        )
+        val fused = BodyComposition.fuseSteadySamples(samples)!!
+        assertEquals(31.5f, fused.fatPct, 0.05f)
+        assertEquals(27.5f, fused.muscleKg!!, 0.05f)
+        assertEquals(706.8f, fused.impedanceOhm!!, 0.2f)
+        // Spread includes the outlier so user is warned about shaky contact
+        assertEquals(ContactStability.SHAKY, fused.stability)
+        assertTrue(fused.impedanceSpreadOhm!! > 25f)
+
+        // Tight plateau => STABLE
+        val stableSamples = listOf(
+            BiaSample(fatPct = 31.4f, impedanceOhm = 704.1f),
+            BiaSample(fatPct = 31.5f, impedanceOhm = 705.2f),
+            BiaSample(fatPct = 31.5f, impedanceOhm = 706.8f),
+            BiaSample(fatPct = 31.5f, impedanceOhm = 707.5f)
+        )
+        val stableFused = BodyComposition.fuseSteadySamples(stableSamples)!!
+        assertEquals(ContactStability.STABLE, stableFused.stability)
+        assertEquals(3.4f, stableFused.impedanceSpreadOhm!!, 0.1f)
+    }
 }
