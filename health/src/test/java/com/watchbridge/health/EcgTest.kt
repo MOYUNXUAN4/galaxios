@@ -144,4 +144,46 @@ class EcgTest {
         assertTrue("Expected ~60 bpm, got ${analysis.hr}", analysis.hr!! in 57..63)
         assertTrue("Expected regularity >= 80, got ${analysis.regularity}", analysis.regularity >= 80)
     }
+
+    @Test
+    fun liveStreamRemovesLargeDcOffsetAndComputesLiveHeartRate() {
+        val ecg = Ecg()
+        val sampleRate = 500f
+        val totalSec = 8f
+        val n = (totalSec * sampleRate).toInt()
+        val rrSec = 60f / 72f
+        val beatTimes = (0..10).map { 0.35f + it * rrSec }
+        for (i in 0 until n) {
+            val sec = i / sampleRate
+            var mv = 46.0f + 0.08f * sin(2.0 * PI * 0.25 * sec).toFloat() // Watch6-like 46 mV DC + breathing drift
+            for (bt in beatTimes) {
+                val dt = sec - bt
+                if (abs(dt) < 0.15f) {
+                    mv += 1.3f * exp(-(dt * dt) / (2f * 0.011f * 0.011f)) -
+                        0.3f * exp(-((dt - 0.025f) * (dt - 0.025f)) / (2f * 0.010f * 0.010f))
+                }
+            }
+            ecg.add((sec * 1000L).toLong(), mv)
+        }
+        val snap = ecg.liveSnapshot(leadOn = true)
+        assertEquals(Ecg.LIVE_WINDOW, snap.wave.size)
+        assertTrue(snap.leadOn)
+        // High-pass filter should remove the 46 mV DC offset so mean stays near 0 and peaks are clearly visible
+        val meanAbs = abs(snap.wave.average())
+        val maxVal = snap.wave.max()
+        assertTrue("Mean should be near baseline (was $meanAbs)", meanAbs < 0.2f)
+        assertTrue("R-peaks should remain tall in normalized stream (was $maxVal)", maxVal > 0.55f)
+        assertNotNull("Live HR should lock within 8s", snap.liveHr)
+        assertTrue("Expected live HR ~72 bpm, got ${snap.liveHr}", snap.liveHr!! in 68..76)
+    }
+
+    @Test
+    fun peakPreservingDownsamplerKeepsSharpQrsSpikes() {
+        val rr = List(15) { 60f / 70f }
+        val clean = Ecg.prepareForPdf(synthTrace(rr, dcOffsetMv = 30f), hz).toFloatArray()
+        val strip = Ecg.downsamplePeakPreserving(clean, targetPoints = 300)
+        assertEquals(300, strip.size)
+        assertTrue("R-peaks should stay prominent after downsampling", strip.max() > 0.7f)
+        assertTrue("All points should be normalized within [-1, 1]", strip.all { it in -1f..1f })
+    }
 }

@@ -38,6 +38,15 @@ data class EcgAnalysis(
     val beats: Int
 )
 
+/** Real-time UI snapshot emitted at ~20 FPS while an ECG is recording. */
+data class EcgLiveSnapshot(
+    val wave: FloatArray,
+    val leadOn: Boolean,
+    val settling: Boolean,
+    val liveHr: Int?,
+    val remainingSeconds: Int
+)
+
 /**
  * A 30-second single-lead recording, like the watch's own ECG app makes: the finger on the
  * top key closes the circuit across the heart. Samples come about 500 a second.
@@ -49,14 +58,30 @@ class Ecg {
     private var settling = 0
     private var offSince = 0L
 
-    val started get() = samples.isNotEmpty()
-    val count get() = samples.size
-    val seconds get() = if (samples.isEmpty()) 0f else (lastAt - firstAt) / 1000f
-    val progress get() = (seconds / LENGTH).coerceIn(0f, 0.99f)
-    val isDone get() = seconds >= LENGTH
+    // Real-time causal high-pass filter + 5x decimator (~500 Hz -> ~100 Hz) for live Watch waveform
+    private val liveRing = FloatArray(LIVE_WINDOW)
+    private var liveHead = 0
+    private var liveFilled = 0
+    private var hpInit = false
+    private var hpPrevX = 0f
+    private var hpPrevY = 0f
+    private var decSum = 0f
+    private var decCount = 0
+    private var liveGain = 0f
+    private var cachedLiveHr: Int? = null
+    private var lastHrSampleCount = 0
 
+    @get:Synchronized val started get() = samples.isNotEmpty()
+    @get:Synchronized val isSettling get() = settling in 1 until SETTLE
+    @get:Synchronized val count get() = samples.size
+    @get:Synchronized val seconds get() = if (samples.isEmpty()) 0f else (lastAt - firstAt) / 1000f
+    @get:Synchronized val progress get() = (seconds / LENGTH).coerceIn(0f, 0.99f)
+    @get:Synchronized val isDone get() = seconds >= LENGTH
+
+    @Synchronized
     fun add(at: Long, mv: Float) {
         offSince = 0
+        pushLiveSample(mv)
         // The first two seconds after the finger lands are the circuit settling
         if (settling < SETTLE) {
             settling++
@@ -65,19 +90,136 @@ class Ecg {
         if (samples.isEmpty()) firstAt = at
         lastAt = at
         samples += mv
+        maybeUpdateLiveHr()
     }
 
     /** A short lift is fine; a long one starts the recording again. */
+    @Synchronized
     fun touchLost() {
         val now = System.currentTimeMillis()
         if (offSince == 0L) offSince = now
+        // Feed flat baseline into the live scroll so the trace visually flattens when finger lifts
+        pushFlatPoint()
         if (now - offSince > 2000) {
             samples.clear()
             settling = 0
+            cachedLiveHr = null
+            lastHrSampleCount = 0
+            hpInit = false
+            liveGain = 0f
+        }
+    }
+
+    /** Returns a normalized [-1f..1f] ~2.8-second live scrolling trace for the Watch Canvas. */
+    @Synchronized
+    fun liveSnapshot(leadOn: Boolean): EcgLiveSnapshot {
+        val raw = FloatArray(LIVE_WINDOW)
+        if (liveFilled > 0) {
+            val count = minOf(liveFilled, LIVE_WINDOW)
+            val startOffset = LIVE_WINDOW - count
+            val oldest = (liveHead - count + LIVE_WINDOW) % LIVE_WINDOW
+            for (i in 0 until count) {
+                raw[startOffset + i] = liveRing[(oldest + i) % LIVE_WINDOW]
+            }
+        }
+
+        // Light 3-tap binomial smooth to keep 100 Hz Watch trace crisp without blunting R-peaks
+        val smoothed = FloatArray(LIVE_WINDOW) { i ->
+            val p = raw[maxOf(0, i - 1)]
+            val c = raw[i]
+            val n = raw[minOf(LIVE_WINDOW - 1, i + 1)]
+            0.25f * p + 0.5f * c + 0.25f * n
+        }
+
+        // Auto-orient upright using 1st/99th percentiles over the visible window
+        val sorted = smoothed.sortedArray()
+        val p99 = sorted[(LIVE_WINDOW * 0.99).toInt().coerceIn(0, LIVE_WINDOW - 1)]
+        val p01 = sorted[(LIVE_WINDOW * 0.01).toInt().coerceIn(0, LIVE_WINDOW - 1)]
+        val flip = if (-p01 > p99 * 1.3f && -p01 > 0.12f) -1f else 1f
+        val peak = maxOf(abs(p99), abs(p01), 0.25f)
+        liveGain = if (liveGain <= 0f) peak else (liveGain * 0.85f + peak * 0.15f)
+        val denom = (liveGain * 1.25f).coerceAtLeast(0.30f)
+
+        val norm = FloatArray(LIVE_WINDOW) { i ->
+            ((smoothed[i] * flip) / denom).coerceIn(-1f, 1f)
+        }
+
+        val rem = (LENGTH - seconds).roundToInt().coerceIn(0, LENGTH.toInt())
+        return EcgLiveSnapshot(
+            wave = norm,
+            leadOn = leadOn,
+            settling = leadOn && samples.isEmpty(),
+            liveHr = cachedLiveHr,
+            remainingSeconds = rem
+        )
+    }
+
+    private fun pushLiveSample(mv: Float) {
+        val hp = if (!hpInit) {
+            hpInit = true
+            hpPrevX = mv
+            hpPrevY = 0f
+            0f
+        } else {
+            val y = LIVE_HP_ALPHA * (hpPrevY + mv - hpPrevX)
+            hpPrevX = mv
+            hpPrevY = y
+            y
+        }
+        decSum += hp
+        decCount++
+        if (decCount >= LIVE_DECIMATE) {
+            liveRing[liveHead] = decSum / decCount
+            liveHead = (liveHead + 1) % LIVE_WINDOW
+            if (liveFilled < LIVE_WINDOW) liveFilled++
+            decSum = 0f
+            decCount = 0
+        }
+    }
+
+    private fun pushFlatPoint() {
+        decSum = 0f
+        decCount = 0
+        liveRing[liveHead] = 0f
+        liveHead = (liveHead + 1) % LIVE_WINDOW
+        if (liveFilled < LIVE_WINDOW) liveFilled++
+    }
+
+    private fun maybeUpdateLiveHr() {
+        val n = samples.size
+        if (n < 1800 || n - lastHrSampleCount < 450 || seconds < 3.5f) return
+        lastHrSampleCount = n
+        val hz = n / seconds
+        if (hz < 100f || hz > 1000f) return
+        val windowSamples = minOf(n, (hz * 7f).toInt())
+        val step = if (hz > 400f) 2 else 1
+        val sub = ArrayList<Float>(windowSamples / step + 1)
+        var i = n - windowSamples
+        while (i + step <= n) {
+            var s = 0f
+            for (k in 0 until step) s += samples[i + k]
+            sub += s / step
+            i += step
+        }
+        val rate = hz / step
+        val detrended = withoutDrift(sub, rate, windowSec = 0.8f)
+        val sorted = detrended.sorted()
+        val up = sorted[(sorted.size * 0.99).toInt()]
+        val down = -sorted[(sorted.size * 0.01).toInt()]
+        val oriented = if (down > up * 1.3f) detrended.map { -it } else detrended
+        val peaks = detectRPeaks(oriented, rate)
+        if (peaks.size >= 4) {
+            val rrs = peaks.zipWithNext { a, b -> (b - a) / rate }.filter { it in 0.30f..2.0f }
+            if (rrs.size >= 3) {
+                val med = rrs.sorted()[rrs.size / 2]
+                val hr = (60f / med).roundToInt()
+                if (hr in 30..220) cachedLiveHr = hr
+            }
         }
     }
 
     /** The values, and the trace for the iPhone's PDF: microvolts at about 250 a second. */
+    @Synchronized
     fun result(): Pair<Map<String, Number>, JSONObject>? {
         if (samples.size < 1000) return null
         val hz = samples.size / seconds
@@ -91,6 +233,8 @@ class Ecg {
         val values = buildMap<String, Number> {
             put("seconds", seconds.roundToInt())
             analysis.hr?.let { put("hr", it) }
+            analysis.minHr?.let { put("minHr", it) }
+            analysis.maxHr?.let { put("maxHr", it) }
             put("rhythm", analysis.rhythm.code)
             put("regularity", analysis.regularity)
             put("beats", analysis.beats)
@@ -104,6 +248,47 @@ class Ecg {
     companion object {
         const val LENGTH = 30f
         private const val SETTLE = 1000
+        const val LIVE_WINDOW = 280
+        private const val LIVE_DECIMATE = 5
+        private const val LIVE_HP_ALPHA = 0.990f
+
+        /**
+         * Downsamples a cleaned 16-bit little-endian Base64 ECG trace into a normalized [-1f..1f]
+         * waveform suitable for smooth scrolling preview on the watch screen.
+         */
+        fun decodePreviewStrip(traceBase64: String, targetPoints: Int = 600): FloatArray? {
+            val rawBytes = runCatching { Base64.decode(traceBase64, Base64.DEFAULT) }.getOrNull() ?: return null
+            val n = rawBytes.size / 2
+            if (n < 20) return null
+            val buf = ByteBuffer.wrap(rawBytes).order(ByteOrder.LITTLE_ENDIAN)
+            val mv = FloatArray(n) { buf.short / 1000f }
+            return downsamplePeakPreserving(mv, targetPoints)
+        }
+
+        /**
+         * Peak-preserving downsampler: within each bucket keeps the sample furthest from zero
+         * so sharp QRS spikes remain razor-crisp on small watch screens.
+         */
+        fun downsamplePeakPreserving(mv: FloatArray, targetPoints: Int = 600): FloatArray {
+            if (mv.isEmpty()) return FloatArray(0)
+            val outLen = minOf(mv.size, targetPoints.coerceAtLeast(32))
+            val out = FloatArray(outLen)
+            val step = mv.size.toFloat() / outLen
+            for (i in 0 until outLen) {
+                val from = (i * step).toInt().coerceIn(0, mv.size - 1)
+                val to = ((i + 1) * step).toInt().coerceIn(from + 1, mv.size)
+                var extreme = mv[from]
+                for (j in from + 1 until to) {
+                    if (abs(mv[j]) > abs(extreme)) extreme = mv[j]
+                }
+                out[i] = extreme
+            }
+            val sorted = out.sortedArray()
+            val p99 = abs(sorted[(outLen * 0.99).toInt().coerceIn(0, outLen - 1)])
+            val p01 = abs(sorted[(outLen * 0.01).toInt().coerceIn(0, outLen - 1)])
+            val scale = (maxOf(p99, p01, 0.35f) * 1.15f)
+            return FloatArray(outLen) { (out[it] / scale).coerceIn(-1f, 1f) }
+        }
 
         /** The trace minus its slow drift: each value less the average of the window around it. */
         fun withoutDrift(trace: List<Float>, hz: Float, windowSec: Float = 0.6f): List<Float> {

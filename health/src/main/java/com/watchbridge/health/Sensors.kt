@@ -25,7 +25,11 @@ import kotlin.math.sqrt
 
 /** What a measurement is doing. [progress] is 0 to 1. */
 sealed interface Measuring {
-    data class Going(val progress: Float, val hint: String?) : Measuring
+    data class Going(
+        val progress: Float,
+        val hint: String?,
+        val ecg: EcgLiveSnapshot? = null
+    ) : Measuring
     data class Done(val reading: Reading) : Measuring
     data class Failed(val message: String) : Measuring
 }
@@ -126,9 +130,10 @@ class Sensors(private val context: Context) {
             val from = if (kind == Kind.HRV) locked.takeIf { it > 0 } ?: return 0f else started
             return ((System.currentTimeMillis() - from) / (length * 1000f)).coerceIn(0f, 0.99f)
         }
+        val zh = MeasureActivity.savedLanguage(context) == "zh"
         var hint: String? = when (kind) {
             Kind.HEART, Kind.HRV -> "Finding your pulse…"
-            Kind.ECG -> "Rest a fingertip on the top key"
+            Kind.ECG -> if (zh) "手臂平放桌面，指尖轻触上方按键" else "Rest a fingertip on the top key"
             else -> null
         }
 
@@ -218,12 +223,21 @@ class Sensors(private val context: Context) {
                     }
                     val on = leadOn
                     val mv = point.value(ValueKey.EcgSet.ECG_MV)
+                    val isZh = MeasureActivity.savedLanguage(context) == "zh"
                     if (on && mv != null) {
                         ecg.add(point.timestamp, mv)
-                        hint = "Keep your finger still on the key"
+                        hint = if (ecg.started) {
+                            if (isZh) "记录中… 请保持静止" else "Recording… Keep finger still"
+                        } else {
+                            if (isZh) "信号稳定中… 请保持轻触" else "Settling signal… Hold still"
+                        }
                     } else {
                         ecg.touchLost()
-                        hint = if (ecg.started) "Keep your finger on the top key" else "Rest a fingertip on the top key"
+                        hint = if (ecg.started) {
+                            if (isZh) "手指离开，请轻触上方按键" else "Keep your finger on the top key"
+                        } else {
+                            if (isZh) "手臂平放桌面，指尖轻触上方按键" else "Rest a fingertip on the top key"
+                        }
                     }
                 }
                 Kind.NIGHT, Kind.SWEAT -> {}
@@ -282,7 +296,7 @@ class Sensors(private val context: Context) {
         // The clock: progress, and the end of the measurements that run for a set time
         launch {
             while (true) {
-                delay(500)
+                delay(if (kind == Kind.ECG) 50L else 500L)
                 val elapsed = (System.currentTimeMillis() - started) / 1000
                 when {
                     // One value every 5 seconds: the second is steadier than the first
@@ -308,8 +322,11 @@ class Sensors(private val context: Context) {
                         close()
                     } ?: fail("The recording wasn't clear. Rest your arm on a table and try again")
                     kind == Kind.ECG && !ecg.started && elapsed >= 60 ->
-                        fail("The watch didn't feel your finger. Rest a fingertip on the top key and try again")
-                    kind == Kind.ECG -> trySend(Measuring.Going(ecg.progress, hint))
+                        fail(
+                            if (MeasureActivity.savedLanguage(context) == "zh") "未检测到指尖接触，请将指尖轻触上方按键重试"
+                            else "The watch didn't feel your finger. Rest a fingertip on the top key and try again"
+                        )
+                    kind == Kind.ECG -> trySend(Measuring.Going(ecg.progress, hint, ecg.liveSnapshot(leadOn)))
                     kind == Kind.BREATHE && elapsed >= length -> {
                         val clean = steady(beats)
                         finish(buildMap {

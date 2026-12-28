@@ -1,11 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="ecg_title">ECG</string>
+    <string name="ecg_tile_label">ECG &amp; SpO₂</string>
+    <string name="ecg_start_cta">Record ECG</string>
+    <string name="ecg_last_recording">Last ECG</string>
+    <string name="ecg_report_title">ECG Report</string>
+    <string name="ecg_hint_ready">Rest your arm on a table and touch the top key with a fingertip for 30s.</string>
+    <string name="ecg_strip_caption">Lead I · 25 mm/s · Swipe strip ↔</string>
+    <string name="ecg_beats_fmt">%1$d beats</string>
+    <string name="ecg_range_fmt">%1$d–%2$d bpm</string>
+    <string name="ecg_measure_again">Record Again</string>
     <string name="ecg_rhythm_sinus">Regular Rhythm (Sinus Tendency)</string>
     <string name="ecg_rhythm_low_hr">Low Heart Rate (&lt;50 bpm)</string>
     <string name="ecg_rhythm_high_hr">High Heart Rate (&gt;100 bpm)</string>
     <string name="ecg_rhythm_irregular">Irregular Rhythm (Possible AFib)</string>
     <string name="ecg_rhythm_borderline">Mostly Regular (Minor Variation)</string>
     <string name="ecg_rhythm_inconclusive">Inconclusive (Noisy Signal)</string>
+    <string name="ecg_rhythm_sinus_short">Regular</string>
+    <string name="ecg_rhythm_low_short">Low HR</string>
+    <string name="ecg_rhythm_high_short">High HR</string>
+    <string name="ecg_rhythm_irregular_short">Irregular</string>
+    <string name="ecg_rhythm_borderline_short">Borderline</string>
+    <string name="ecg_rhythm_inconclusive_short">Inconclusive</string>
 
     <string name="ecg_regularity_fmt">Regularity %1$d%% · PDF sent to iPhone</string>
     <string name="ecg_disclaimer_short">Wellness screening only, not a medical diagnosis.</string>
