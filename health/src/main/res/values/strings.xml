@@ -66,4 +66,14 @@
     <string name="body_measure_again">Measure Again</string>
     <string name="body_profile_fmt">%1$.0f cm · %2$.1f kg · %3$s · %4$dy</string>
     <string name="body_hint_start">Hold arms away from your body and rest middle &amp; ring fingers on both keys.</string>
+    <string name="bia_hint_touch_keys">Touch both keys with middle &amp; ring fingers</string>
+    <string name="bia_hint_measuring">Measuring… Hold still</string>
+    <string name="bia_hint_poor_contact">Poor contact — moisten fingers &amp; touch both keys firmly</string>
+    <string name="bia_hint_tighter">Wear the watch tighter</string>
+    <string name="bia_hint_keep_fingers">Keep middle &amp; ring fingers on both keys</string>
+    <string name="bia_hint_dry_fingers">Your fingers are dry. Moisten them a little</string>
+    <string name="bia_hint_hands_apart">Don\'t let your hands touch</string>
+    <string name="bia_hint_keys_only">Touch only the keys, not the case</string>
+    <string name="bia_hint_hold_still">Hold still and keep both fingers on the keys</string>
+    <string name="bia_hint_check_profile">Check your height, weight, sex, and age in Body Profile</string>
 </resources>

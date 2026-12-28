@@ -83,4 +83,27 @@ final class BodyCompositionTests: XCTestCase {
         let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
         XCTAssertGreaterThan((attrs[.size] as? Int) ?? 0, 1000)
     }
+
+    func testBodyProfilePicksUpHealthUpdatesUnlessManuallyEdited() throws {
+        let cachedFromHealth = BodyProfile(heightCm: 175, weightKg: 72.0, isMale: true, age: 25, manuallyEdited: false)
+        let updatedHealth = BodyProfile(heightCm: 175, weightKg: 70.5, isMale: true, age: 25, manuallyEdited: false)
+
+        // Non-manual profile continues accepting fresher Apple Health weight changes
+        let resolvedAuto = BodyProfile.resolve(local: cachedFromHealth, health: updatedHealth)
+        XCTAssertEqual(resolvedAuto?.weightKg, 70.5)
+
+        // Hand-edited profile stays intact even if Apple Health returns different numbers
+        let manual = BodyProfile(heightCm: 175, weightKg: 69.0, isMale: true, age: 25, manuallyEdited: true)
+        let resolvedManual = BodyProfile.resolve(local: manual, health: updatedHealth)
+        XCTAssertEqual(resolvedManual?.weightKg, 69.0)
+
+        // When Apple Health is unavailable (e.g. SideStore), falls back to saved local profile
+        XCTAssertEqual(BodyProfile.resolve(local: cachedFromHealth, health: nil)?.weightKg, 72.0)
+
+        // Legacy persisted JSON without manuallyEdited decodes safely as false
+        let legacyJson = Data(#"{"heightCm":170,"weightKg":65.5,"isMale":true,"age":24}"#.utf8)
+        let decoded = try JSONDecoder().decode(BodyProfile.self, from: legacyJson)
+        XCTAssertFalse(decoded.manuallyEdited)
+        XCTAssertEqual(decoded.weightKg, 65.5)
+    }
 }

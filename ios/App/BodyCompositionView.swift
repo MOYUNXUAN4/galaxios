@@ -187,7 +187,11 @@ struct BodyHistoryView: View {
             }
         }
         .sheet(isPresented: $showingProfileEditor) {
-            BodyProfileEditorView(initial: companion.bodyProfile) { updated in
+            BodyProfileEditorView(
+                initial: companion.bodyProfile,
+                canUseHealth: link.health.state == .on && companion.bodyProfile?.manuallyEdited == true,
+                onUseHealth: { companion.syncBodyProfileFromHealth() }
+            ) { updated in
                 companion.updateBodyProfile(updated)
             }
         }
@@ -203,6 +207,8 @@ struct BodyHistoryView: View {
 
 struct BodyProfileEditorView: View {
     @Environment(\.dismiss) private var dismiss
+    let canUseHealth: Bool
+    let onUseHealth: () -> Void
     let onSave: (BodyProfile) -> Void
 
     @State private var heightCm: Double
@@ -210,7 +216,14 @@ struct BodyProfileEditorView: View {
     @State private var isMale: Bool
     @State private var age: Int
 
-    init(initial: BodyProfile?, onSave: @escaping (BodyProfile) -> Void) {
+    init(
+        initial: BodyProfile?,
+        canUseHealth: Bool = false,
+        onUseHealth: @escaping () -> Void = {},
+        onSave: @escaping (BodyProfile) -> Void
+    ) {
+        self.canUseHealth = canUseHealth
+        self.onUseHealth = onUseHealth
         self.onSave = onSave
         _heightCm = State(initialValue: initial?.heightCm ?? 170)
         _weightKg = State(initialValue: initial?.weightKg ?? 65)
@@ -258,6 +271,16 @@ struct BodyProfileEditorView: View {
                         }
                     }
                 }
+                if canUseHealth {
+                    Section {
+                        Button("Use Apple Health Automatically") {
+                            onUseHealth()
+                            dismiss()
+                        }
+                    } footer: {
+                        Text("Automatically picks up height and weight changes from Apple Health.")
+                    }
+                }
             }
             .navigationTitle("Body Profile")
             .navigationBarTitleDisplayMode(.inline)
@@ -267,7 +290,7 @@ struct BodyProfileEditorView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        onSave(BodyProfile(heightCm: heightCm, weightKg: weightKg, isMale: isMale, age: age))
+                        onSave(BodyProfile(heightCm: heightCm, weightKg: weightKg, isMale: isMale, age: age, manuallyEdited: true))
                         dismiss()
                     }
                     .fontWeight(.semibold)

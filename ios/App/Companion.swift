@@ -172,16 +172,23 @@ final class Companion: ObservableObject {
         Task { await GoogleHealthSync.shared.syncIfDue() }
         Task {
             if link.health.shouldAskAgain { await link.turnOnHealth() }
-            if self.bodyProfile == nil, let hkDict = await link.health.profile(),
-               let hkProfile = BodyProfile(dictionary: hkDict) {
-                self.bodyProfile = hkProfile
-                hkProfile.save()
-                self.profile = hkProfile.json
-                hello()
-            } else if let current = self.bodyProfile?.json,
-                      (self.profile.map { NSDictionary(dictionary: $0) }) != NSDictionary(dictionary: current) {
-                self.profile = current
-                hello()
+            let hkProfile: BodyProfile?
+            if self.bodyProfile?.manuallyEdited == true {
+                hkProfile = nil
+            } else {
+                hkProfile = await link.health.profile().flatMap { BodyProfile(dictionary: $0, manuallyEdited: false) }
+            }
+            if let resolved = BodyProfile.resolve(local: self.bodyProfile, health: hkProfile) {
+                let profileChanged = self.bodyProfile.map { !$0.hasSameMeasurements(as: resolved) } ?? true
+                if profileChanged {
+                    self.bodyProfile = resolved
+                    resolved.save()
+                }
+                let current = resolved.json
+                if (self.profile.map { NSDictionary(dictionary: $0) }) != NSDictionary(dictionary: current) {
+                    self.profile = current
+                    hello()
+                }
             }
             await agenda.refresh()
             await faith.refresh()
@@ -244,7 +251,10 @@ final class Companion: ObservableObject {
             if reading.kind == .ecg, reading.trace != nil {
                 reading.pdf = EcgPDF.write(reading, name: link.watch?.name)
             }
-            if let fromWatch = BodyProfile(reading: reading), fromWatch != bodyProfile {
+            if let fromWatch = BodyProfile(
+                reading: reading,
+                manuallyEdited: bodyProfile?.manuallyEdited ?? false
+            ), bodyProfile.map({ !$0.hasSameMeasurements(as: fromWatch) }) ?? true {
                 bodyProfile = fromWatch
                 fromWatch.save()
                 profile = fromWatch.json
@@ -399,13 +409,33 @@ final class Companion: ObservableObject {
         if link.send(Message.json("night", settings.json)) { night = settings }
     }
 
-    /// Updates the local body profile (height, weight, sex, age) and pushes it to the watch.
+    /// Updates the local body profile (height, weight, sex, age) by hand and pushes it to the watch.
     func updateBodyProfile(_ updated: BodyProfile) {
         guard updated.isValid else { return }
-        bodyProfile = updated
-        updated.save()
-        profile = updated.json
+        var manual = updated
+        manual.manuallyEdited = true
+        bodyProfile = manual
+        manual.save()
+        profile = manual.json
         hello()
+    }
+
+    /// Resumes automatic height/weight updates from Apple Health when available.
+    func syncBodyProfileFromHealth() {
+        Task {
+            if var current = bodyProfile {
+                current.manuallyEdited = false
+                bodyProfile = current
+                current.save()
+            }
+            if let hkDict = await link.health.profile(),
+               let hkProfile = BodyProfile(dictionary: hkDict, manuallyEdited: false) {
+                bodyProfile = hkProfile
+                hkProfile.save()
+                profile = hkProfile.json
+                hello()
+            }
+        }
     }
 
     /// Brings the measurement up on the watch. [minutes]: for breathing.

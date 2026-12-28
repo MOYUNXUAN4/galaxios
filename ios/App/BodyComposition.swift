@@ -8,8 +8,15 @@ struct BodyProfile: Codable, Equatable {
     var weightKg: Double
     var isMale: Bool
     var age: Int
+    /// True only when the user explicitly edited and saved the profile by hand;
+    /// otherwise fresh updates from Apple Health continue to flow to the watch.
+    var manuallyEdited: Bool
 
     private static let key = "bodyProfile"
+
+    enum CodingKeys: String, CodingKey {
+        case heightCm, weightKg, isMale, age, manuallyEdited
+    }
 
     var isValid: Bool { heightCm > 50 && weightKg > 20 && (5...120).contains(age) }
 
@@ -21,6 +28,21 @@ struct BodyProfile: Codable, Equatable {
         let h = Int(heightCm.rounded())
         let w = weightKg.formatted(.number.precision(.fractionLength(1)))
         return "\(h) cm · \(w) kg · \(isMale ? "Male" : "Female") · \(age)y"
+    }
+
+    func hasSameMeasurements(as other: BodyProfile) -> Bool {
+        abs(heightCm - other.heightCm) < 0.05 &&
+        abs(weightKg - other.weightKg) < 0.05 &&
+        isMale == other.isMale &&
+        age == other.age
+    }
+
+    /// Prefers fresh Apple Health values whenever available, unless the user explicitly edited
+    /// the profile by hand; falls back to the saved local profile when Health is unavailable.
+    static func resolve(local: BodyProfile?, health: BodyProfile?) -> BodyProfile? {
+        if let local, local.manuallyEdited { return local }
+        if let health, health.isValid { return health }
+        return local
     }
 
     static func load(from defaults: UserDefaults = .standard) -> BodyProfile? {
@@ -35,14 +57,24 @@ struct BodyProfile: Codable, Equatable {
         defaults.set(data, forKey: Self.key)
     }
 
-    init(heightCm: Double, weightKg: Double, isMale: Bool, age: Int) {
+    init(heightCm: Double, weightKg: Double, isMale: Bool, age: Int, manuallyEdited: Bool = false) {
         self.heightCm = heightCm
         self.weightKg = weightKg
         self.isMale = isMale
         self.age = age
+        self.manuallyEdited = manuallyEdited
     }
 
-    init?(dictionary: [String: Any]) {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        heightCm = try c.decode(Double.self, forKey: .heightCm)
+        weightKg = try c.decode(Double.self, forKey: .weightKg)
+        isMale = try c.decode(Bool.self, forKey: .isMale)
+        age = try c.decode(Int.self, forKey: .age)
+        manuallyEdited = try c.decodeIfPresent(Bool.self, forKey: .manuallyEdited) ?? false
+    }
+
+    init?(dictionary: [String: Any], manuallyEdited: Bool = false) {
         guard let h = (dictionary["h"] as? NSNumber)?.doubleValue,
               let w = (dictionary["w"] as? NSNumber)?.doubleValue,
               h > 50, w > 20 else { return nil }
@@ -50,9 +82,10 @@ struct BodyProfile: Codable, Equatable {
         self.weightKg = w
         self.isMale = (dictionary["male"] as? Bool) ?? true
         self.age = (dictionary["age"] as? NSNumber)?.intValue ?? 30
+        self.manuallyEdited = manuallyEdited
     }
 
-    init?(reading: WatchReading) {
+    init?(reading: WatchReading, manuallyEdited: Bool = false) {
         guard reading.kind == .body,
               let h = reading.value("height"), h > 50,
               let w = reading.value("weight"), w > 20 else { return nil }
@@ -60,6 +93,7 @@ struct BodyProfile: Codable, Equatable {
         self.weightKg = w
         self.isMale = (reading.value("male").map { Int($0.rounded()) != 0 }) ?? true
         self.age = reading.value("age").map { Int($0.rounded()) } ?? 30
+        self.manuallyEdited = manuallyEdited
     }
 }
 

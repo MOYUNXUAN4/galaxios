@@ -66,4 +66,14 @@
     <string name="body_measure_again">重新测量</string>
     <string name="body_profile_fmt">%1$.0f cm · %2$.1f kg · %3$s · %4$d岁</string>
     <string name="body_hint_start">抬起双臂离开身体，用中指和无名指轻触手表右侧两个按键。</string>
+    <string name="bia_hint_touch_keys">用中指和无名指轻贴右侧双键</string>
+    <string name="bia_hint_measuring">测量中… 请保持静止</string>
+    <string name="bia_hint_poor_contact">接触不良，湿润指尖并紧贴右侧双键</string>
+    <string name="bia_hint_tighter">请将手表戴紧并略微上移</string>
+    <string name="bia_hint_keep_fingers">保持中指和无名指轻触双键</string>
+    <string name="bia_hint_dry_fingers">手指偏干，请稍微湿润指尖</string>
+    <string name="bia_hint_hands_apart">两手皮肤不要互相接触</string>
+    <string name="bia_hint_keys_only">仅触碰按键，不要碰到表壳</string>
+    <string name="bia_hint_hold_still">保持静止，双指稳贴按键</string>
+    <string name="bia_hint_check_profile">请检查身体档案中的身高、体重、性别和年龄</string>
 </resources>

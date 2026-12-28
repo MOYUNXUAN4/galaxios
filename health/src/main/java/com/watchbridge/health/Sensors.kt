@@ -2,6 +2,7 @@ package com.watchbridge.health
 
 import android.content.Context
 import android.util.Log
+import com.watchbridge.R
 import com.samsung.android.service.health.tracking.ConnectionListener
 import com.samsung.android.service.health.tracking.HealthTracker
 import com.samsung.android.service.health.tracking.HealthTrackerException
@@ -126,10 +127,11 @@ class Sensors(private val context: Context) {
             val from = if (kind == Kind.HRV) locked.takeIf { it > 0 } ?: return 0f else started
             return ((System.currentTimeMillis() - from) / (length * 1000f)).coerceIn(0f, 0.99f)
         }
+        fun lstr(resId: Int): String = MeasureActivity.localizedContext(context).getString(resId)
         var hint: String? = when (kind) {
             Kind.HEART, Kind.HRV -> "Finding your pulse…"
             Kind.ECG -> "Rest a fingertip on the top key"
-            Kind.BODY -> "Touch both keys with middle & ring fingers"
+            Kind.BODY -> lstr(R.string.bia_hint_touch_keys)
             else -> null
         }
 
@@ -257,7 +259,6 @@ class Sensors(private val context: Context) {
                     val fat = point.value(ValueKey.BiaSet.BODY_FAT_RATIO)
                     val imp = point.value(ValueKey.BiaSet.BODY_IMPEDANCE_MAGNITUDE)
                     val phase = point.value(ValueKey.BiaSet.BODY_IMPEDANCE_DEGREE)
-                    Log.d(TAG, "BIA point: status=$status prog=$rawProg fat=$fat imp=$imp phase=$phase")
 
                     if (rawProg != null) {
                         when {
@@ -333,25 +334,18 @@ class Sensors(private val context: Context) {
                     } else if (status == 0 && !impedancePlausible && progressComplete) {
                         biaProgress = 0f
                         biaSteadySamples.clear()
-                        val zh = MeasureActivity.savedLanguage(context) == "zh"
-                        hint = if (zh) "接触不良，湿润指尖并紧贴右侧双键"
-                        else "Poor contact — moisten fingers & touch both keys firmly"
+                        hint = lstr(R.string.bia_hint_poor_contact)
                     } else {
                         if (status == 0 && biaProgress > 0f) biaLastGoodPointAt = System.currentTimeMillis()
-                        val zh = MeasureActivity.savedLanguage(context) == "zh"
                         hint = when (status) {
-                            0 -> if (biaProgress > 0f) {
-                                if (zh) "测量中… 请保持静止" else "Measuring… Hold still"
-                            } else {
-                                if (zh) "用中指和无名指轻贴右侧双键" else "Touch both keys with middle & ring fingers"
-                            }
-                            4, 10 -> if (zh) "请将手表戴紧并略微上移" else "Wear the watch tighter"
-                            7, 8, 9 -> if (zh) "保持中指和无名指轻触双键" else "Keep middle & ring fingers on both keys"
-                            11 -> if (zh) "手指偏干，请稍微湿润指尖" else "Your fingers are dry. Moisten them a little"
-                            14 -> if (zh) "两手皮肤不要互相接触" else "Don't let your hands touch"
-                            15 -> if (zh) "仅触碰按键，不要碰到表壳" else "Touch only the keys, not the case"
-                            13, 17 -> if (zh) "保持静止，双指稳贴按键" else "Hold still and keep both fingers on the keys"
-                            18 -> if (zh) "请检查身体档案中的身高、体重、性别和年龄" else "Check your height, weight, sex, and age in Body Profile"
+                            0 -> lstr(if (biaProgress > 0f) R.string.bia_hint_measuring else R.string.bia_hint_touch_keys)
+                            4, 10 -> lstr(R.string.bia_hint_tighter)
+                            7, 8, 9 -> lstr(R.string.bia_hint_keep_fingers)
+                            11 -> lstr(R.string.bia_hint_dry_fingers)
+                            14 -> lstr(R.string.bia_hint_hands_apart)
+                            15 -> lstr(R.string.bia_hint_keys_only)
+                            13, 17 -> lstr(R.string.bia_hint_hold_still)
+                            18 -> lstr(R.string.bia_hint_check_profile)
                             else -> hint
                         }
                     }
