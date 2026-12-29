@@ -97,4 +97,25 @@
     <string name="bia_hint_keys_only">Touch only the keys, not the case</string>
     <string name="bia_hint_hold_still">Hold still and keep both fingers on the keys</string>
     <string name="bia_hint_check_profile">Check your height, weight, sex, and age in Body Profile</string>
+    <string name="spo2_title">Blood Oxygen</string>
+    <string name="spo2_start_cta">Measure SpO₂</string>
+    <string name="spo2_last_reading">Last SpO₂</string>
+    <string name="spo2_report_title">Blood Oxygen</string>
+    <string name="spo2_hint_ready">Rest your arm flat on a table with the watch snug above the wrist bone for ~30s.</string>
+    <string name="spo2_hint_start">Rest arm on a table and keep still…</string>
+    <string name="spo2_hint_measuring">Measuring blood oxygen… Hold still</string>
+    <string name="spo2_hint_moved">Keep your arm still</string>
+    <string name="spo2_hint_tighter">Wear the watch a little higher and tighter</string>
+    <string name="spo2_hint_complete">Reading complete</string>
+    <string name="spo2_fail_unclear">That didn\'t give a clear reading. Try again</string>
+    <string name="spo2_fail_timeout">It took too long. Rest your arm on a table and try again</string>
+    <string name="spo2_zone_normal">Normal · 95–100%</string>
+    <string name="spo2_zone_borderline">Borderline · 90–94%</string>
+    <string name="spo2_zone_low">Low · Below 90%</string>
+    <string name="spo2_zone_normal_short">Normal</string>
+    <string name="spo2_zone_borderline_short">Borderline</string>
+    <string name="spo2_zone_low_short">Low</string>
+    <string name="spo2_pulse_label">Pulse</string>
+    <string name="spo2_ref_label">Typical</string>
+    <string name="spo2_measure_again">Measure Again</string>
 </resources>

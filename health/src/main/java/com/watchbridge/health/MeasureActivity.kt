@@ -153,6 +153,19 @@ class MeasureActivity : ComponentActivity() {
                             },
                             onClose = close
                         )
+                        Kind.OXYGEN -> SpO2Flow(
+                            sensors = sensors,
+                            lastReading = lastReading(this, Kind.OXYGEN),
+                            isChinese = lang == "zh",
+                            onToggleLanguage = { zh ->
+                                lang = if (zh) "zh" else "en"
+                                saveLanguage(this, lang)
+                                BodyCompositionTileService.requestUpdate(this)
+                                EcgQuickTileService.requestUpdate(this)
+                            },
+                            onReading = ::deliver,
+                            onClose = close
+                        )
                         else -> Measure(current, sensors, profile, onReading = ::deliver, onClose = close)
                     }
                 }
