@@ -64,6 +64,7 @@ class MeasureActivity : ComponentActivity() {
     private lateinit var sensors: Sensors
     private var kind by mutableStateOf<Kind?>(null)
     private var bodyMode by mutableStateOf<String?>(null)
+    private var ecgMode by mutableStateOf<String?>(null)
     private var launchToken by mutableIntStateOf(0)
     private var profile by mutableStateOf<Profile?>(null)
     /** For breathing, when the iPhone chose. */
@@ -103,9 +104,11 @@ class MeasureActivity : ComponentActivity() {
                                 lang = if (zh) "zh" else "en"
                                 saveLanguage(this, lang)
                                 BodyCompositionTileService.requestUpdate(this)
+                                EcgQuickTileService.requestUpdate(this)
                             },
                             onStart = {
                                 bodyMode = null
+                                ecgMode = null
                                 kind = it
                             }
                         )
@@ -121,6 +124,7 @@ class MeasureActivity : ComponentActivity() {
                                 lang = if (zh) "zh" else "en"
                                 saveLanguage(this, lang)
                                 BodyCompositionTileService.requestUpdate(this)
+                                EcgQuickTileService.requestUpdate(this)
                             },
                             onSaveProfile = { updated ->
                                 saveProfile(this, updated, fromWatch = true)
@@ -128,6 +132,25 @@ class MeasureActivity : ComponentActivity() {
                                 BodyCompositionTileService.requestUpdate(this)
                             },
                             onReading = ::deliver,
+                            onClose = close
+                        )
+                        Kind.ECG -> EcgFlow(
+                            sensors = sensors,
+                            lastReading = lastReading(this, Kind.ECG),
+                            lastPreviewStrip = lastEcgStrip(this),
+                            initialMode = ecgMode,
+                            launchToken = launchToken,
+                            isChinese = lang == "zh",
+                            onToggleLanguage = { zh ->
+                                lang = if (zh) "zh" else "en"
+                                saveLanguage(this, lang)
+                                BodyCompositionTileService.requestUpdate(this)
+                                EcgQuickTileService.requestUpdate(this)
+                            },
+                            onReading = { reading, strip ->
+                                if (strip != null) saveEcgStrip(this, strip)
+                                deliver(reading)
+                            },
                             onClose = close
                         )
                         else -> Measure(current, sensors, profile, onReading = ::deliver, onClose = close)
@@ -169,6 +192,7 @@ class MeasureActivity : ComponentActivity() {
         profile = profile(this)
         minutes = intent.getIntExtra(EXTRA_MINUTES, 0)
         bodyMode = intent.getStringExtra(EXTRA_BODY_MODE)
+        ecgMode = intent.getStringExtra(EXTRA_ECG_MODE)
         launchToken++
         intent.getStringExtra(EXTRA_KIND)?.let { name -> Kind.entries.firstOrNull { it.name.equals(name, true) && it.onDemand } }
             ?.let { kind = it }
@@ -179,6 +203,9 @@ class MeasureActivity : ComponentActivity() {
         if (reading.kind == Kind.BODY) {
             BodyCompositionTileService.requestUpdate(this)
         }
+        if (reading.kind == Kind.ECG || reading.kind == Kind.OXYGEN) {
+            EcgQuickTileService.requestUpdate(this)
+        }
     }
 
     companion object {
@@ -188,6 +215,7 @@ class MeasureActivity : ComponentActivity() {
         const val EXTRA_READING = "reading"
         const val EXTRA_KIND = "kind"
         const val EXTRA_BODY_MODE = "body_mode"
+        const val EXTRA_ECG_MODE = "ecg_mode"
         const val EXTRA_HEIGHT = "height"
         const val EXTRA_WEIGHT = "weight"
         const val EXTRA_MALE = "male"
@@ -197,6 +225,7 @@ class MeasureActivity : ComponentActivity() {
         private const val KEY_LANG = "lang"
         private const val KEY_PROFILE_FROM_WATCH = "profile_from_watch"
         private const val KEY_PHONE_PROFILE_SIG = "phone_profile_sig"
+        private const val KEY_ECG_STRIP = "last_ECG_strip"
 
         /** Defaults to English ("en") regardless of watch locale; user can toggle to "zh" in Menu. */
         fun savedLanguage(context: Context): String =
@@ -230,15 +259,35 @@ class MeasureActivity : ComponentActivity() {
             ).takeIf { it.height > 50 && it.weight > 20 }
         }
 
-        fun lastBodyReading(context: Context): Reading? {
+        fun lastBodyReading(context: Context): Reading? = lastReading(context, Kind.BODY)
+
+        fun lastReading(context: Context, kind: Kind): Reading? {
             val saved = context.getSharedPreferences(PREFS, MODE_PRIVATE)
-                .getString("last_${Kind.BODY.name}", null) ?: return null
+                .getString("last_${kind.name}", null) ?: return null
             return runCatching {
                 val json = JSONObject(saved)
                 val values = json.keys().asSequence().filter { it !in setOf("id", "kind", "at") }
                     .mapNotNull { k -> (json.opt(k) as? Number)?.let { k to it } }
                     .toMap()
-                Reading(Kind.BODY, json.getLong("at") * 1000, values)
+                Reading(kind, json.getLong("at") * 1000, values)
+            }.getOrNull()
+        }
+
+        fun saveEcgStrip(context: Context, strip: FloatArray) {
+            // Quantize [-1..1] strip to compact signed bytes so Watch report preview persists across launches
+            val bytes = ByteArray(strip.size) { i ->
+                (strip[i] * 127f).toInt().coerceIn(-127, 127).toByte()
+            }
+            val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+            context.getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_ECG_STRIP, encoded).apply()
+        }
+
+        fun lastEcgStrip(context: Context): FloatArray? {
+            val encoded = context.getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_ECG_STRIP, null)
+                ?: return null
+            return runCatching {
+                val bytes = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
+                FloatArray(bytes.size) { i -> bytes[i] / 127f }
             }.getOrNull()
         }
 

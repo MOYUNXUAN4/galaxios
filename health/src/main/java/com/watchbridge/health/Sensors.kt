@@ -26,7 +26,11 @@ import kotlin.math.sqrt
 
 /** What a measurement is doing. [progress] is 0 to 1. */
 sealed interface Measuring {
-    data class Going(val progress: Float, val hint: String?) : Measuring
+    data class Going(
+        val progress: Float,
+        val hint: String?,
+        val ecg: EcgLiveSnapshot? = null
+    ) : Measuring
     data class Done(val reading: Reading) : Measuring
     data class Failed(val message: String) : Measuring
 }
@@ -130,7 +134,7 @@ class Sensors(private val context: Context) {
         fun lstr(resId: Int): String = MeasureActivity.localizedContext(context).getString(resId)
         var hint: String? = when (kind) {
             Kind.HEART, Kind.HRV -> "Finding your pulse…"
-            Kind.ECG -> "Rest a fingertip on the top key"
+            Kind.ECG -> lstr(R.string.ecg_hint_touch_key)
             Kind.BODY -> lstr(R.string.bia_hint_touch_keys)
             else -> null
         }
@@ -228,10 +232,10 @@ class Sensors(private val context: Context) {
                     val mv = point.value(ValueKey.EcgSet.ECG_MV)
                     if (on && mv != null) {
                         ecg.add(point.timestamp, mv)
-                        hint = "Keep your finger still on the key"
+                        hint = lstr(if (ecg.started) R.string.ecg_hint_recording else R.string.ecg_hint_settling)
                     } else {
                         ecg.touchLost()
-                        hint = if (ecg.started) "Keep your finger on the top key" else "Rest a fingertip on the top key"
+                        hint = lstr(if (ecg.started) R.string.ecg_hint_keep_finger else R.string.ecg_hint_touch_key)
                     }
                 }
                 Kind.NIGHT, Kind.SWEAT -> {}
@@ -365,7 +369,7 @@ class Sensors(private val context: Context) {
         // The clock: progress, and the end of the measurements that run for a set time
         launch {
             while (true) {
-                delay(500)
+                delay(if (kind == Kind.ECG) 50L else 500L)
                 val elapsed = (System.currentTimeMillis() - started) / 1000
                 when {
                     // One value every 5 seconds: the second is steadier than the first
@@ -391,8 +395,8 @@ class Sensors(private val context: Context) {
                         close()
                     } ?: fail("The recording wasn't clear. Rest your arm on a table and try again")
                     kind == Kind.ECG && !ecg.started && elapsed >= 60 ->
-                        fail("The watch didn't feel your finger. Rest a fingertip on the top key and try again")
-                    kind == Kind.ECG -> trySend(Measuring.Going(ecg.progress, hint))
+                        fail(lstr(R.string.ecg_fail_no_finger))
+                    kind == Kind.ECG -> trySend(Measuring.Going(ecg.progress, hint, ecg.liveSnapshot(leadOn)))
                     kind == Kind.BREATHE && elapsed >= length -> {
                         val clean = steady(beats)
                         finish(buildMap {
