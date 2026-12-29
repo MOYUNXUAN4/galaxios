@@ -79,10 +79,10 @@ class MeasureActivity : ComponentActivity() {
         setTurnScreenOn(true)
         sensors = Sensors(this)
         read(intent)
-        if (checkSelfPermission(Manifest.permission.BODY_SENSORS) != PackageManager.PERMISSION_GRANTED) {
-            askSensors.launch(Manifest.permission.BODY_SENSORS)
-        }
+        if (Consent.given(this)) askForSensors()
         setContent {
+            var agreed by remember { mutableStateOf(Consent.given(this)) }
+            var privacy by remember { mutableStateOf(false) }
             var lang by remember { mutableStateOf(savedLanguage(this)) }
             val localizedContext = remember(lang) {
                 val cfg = Configuration(resources.configuration)
@@ -96,7 +96,26 @@ class MeasureActivity : ComponentActivity() {
                 WatchBridgeTheme {
                     val current = kind
                     val close = { if (intent.getStringExtra(EXTRA_KIND) != null) finish() else kind = null }
-                    when (current) {
+                    if (!agreed) {
+                        ConsentScreen(
+                            onAgree = {
+                                Consent.give(this)
+                                agreed = true
+                                askForSensors()
+                            },
+                            onDecline = ::finish
+                        )
+                    } else if (privacy && current == null) {
+                        PrivacyScreen(
+                            onWithdraw = {
+                                Consent.withdraw(this)
+                                profile = null
+                                privacy = false
+                                agreed = false
+                            },
+                            onClose = { privacy = false }
+                        )
+                    } else when (current) {
                         null -> Menu(
                             last = lastReadings(this),
                             isChinese = lang == "zh",
@@ -106,6 +125,7 @@ class MeasureActivity : ComponentActivity() {
                                 BodyCompositionTileService.requestUpdate(this)
                                 EcgQuickTileService.requestUpdate(this)
                             },
+                            onPrivacy = { privacy = true },
                             onStart = {
                                 bodyMode = null
                                 ecgMode = null
@@ -170,6 +190,12 @@ class MeasureActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    private fun askForSensors() {
+        if (checkSelfPermission(Manifest.permission.BODY_SENSORS) != PackageManager.PERMISSION_GRANTED) {
+            askSensors.launch(Manifest.permission.BODY_SENSORS)
         }
     }
 
@@ -364,6 +390,7 @@ private fun Menu(
     last: Map<Kind, String>,
     isChinese: Boolean,
     onToggleLanguage: (Boolean) -> Unit,
+    onPrivacy: () -> Unit,
     onStart: (Kind) -> Unit
 ) {
     val context = LocalContext.current
@@ -391,6 +418,7 @@ private fun Menu(
                 onCheckedChange = onToggleLanguage
             )
         }
+        item { CapsuleButton(stringResource(R.string.privacy_title), null, onClick = onPrivacy) }
         item {
             Footnote("Readings go to your iPhone's Health through Galaxios. Overnight tracking uses more battery; set its hours on the iPhone. Stress is Galaxios's own estimate from your heart rate variability. For fitness, not for medical use.")
         }

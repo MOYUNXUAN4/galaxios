@@ -24,6 +24,7 @@ Without Samsung's approval, its sensor service answers only on a watch in develo
 
 ## Notes
 
+- It measures nothing until you agree on its first screen. After updating from a version without that screen, open it once and agree, or overnight tracking stays off. Privacy in its menu shows it again and lets you withdraw. See the [privacy policy](../PRIVACY.md).
 - Stress is Galaxios's own estimate from heart rate variability (RMSSD over a minute at rest). Samsung's stress score stays inside Samsung Health.
 - Apple Health gets heart rate, blood oxygen, HRV (SDNN), body fat and lean body mass. It has no place for skin temperature, which stays in Galaxios.
 - Body composition needs your height, weight, sex and age, which the iPhone reads from Health.

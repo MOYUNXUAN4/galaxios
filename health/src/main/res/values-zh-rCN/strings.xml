@@ -18,7 +18,7 @@
     <string name="ecg_rhythm_sinus">节律规整（窦性心律倾向）</string>
     <string name="ecg_rhythm_low_hr">心率偏低（&lt;50 次/分）</string>
     <string name="ecg_rhythm_high_hr">心率偏高（&gt;100 次/分）</string>
-    <string name="ecg_rhythm_irregular">节律不齐（疑似房颤/早搏倾向）</string>
+    <string name="ecg_rhythm_irregular">节律不齐</string>
     <string name="ecg_rhythm_borderline">基本规整（偶发节律波动）</string>
     <string name="ecg_rhythm_inconclusive">无法判读（干扰较大，建议重测）</string>
     <string name="ecg_rhythm_sinus_short">窦性规整</string>
@@ -30,7 +30,7 @@
 
     <string name="ecg_regularity_fmt">节律规整度 %1$d%% · PDF 已发送至 iPhone</string>
     <string name="ecg_disclaimer_short">仅供健康参考，非药监认证医疗诊断。</string>
-    <string name="ecg_irregular_advice">检测到心搏间隔不规则，建议静坐复测，必要时就医或使用官方 SHM 核验。</string>
+    <string name="ecg_irregular_advice">心搏间隔有变化，请静坐后复测。本结果不是诊断，如有担心请咨询医生。</string>
     <string name="ecg_inconclusive_advice">信号干扰较大，请将手臂平放桌面静坐重测。</string>
 
     <string name="measure_sent_to_iphone">已发送至 iPhone</string>
@@ -118,4 +118,23 @@
     <string name="spo2_pulse_label">脉率</string>
     <string name="spo2_ref_label">正常参考</string>
     <string name="spo2_measure_again">重新测量</string>
+
+    <string name="privacy_title">隐私</string>
+    <string name="consent_title">你的健康数据</string>
+    <string name="consent_intro">在 Galaxios Health 开始测量之前，请先了解它使用哪些数据以及数据的去向。</string>
+    <string name="consent_what_title">测量内容</string>
+    <string name="consent_what">心率、血氧、皮肤温度、压力与 HRV、身体成分和心电图：仅在你开始测量时。\n\n夜间 HRV 与温度：仅在你开启后。\n\n出汗量：在 Galaxios 中记录跑步时。</string>
+    <string name="consent_where_title">数据去向</string>
+    <string name="consent_where">先传给手表上的 Galaxios，再通过蓝牙传到你自己的 iPhone。经你允许后，iPhone 会将其保存到 Apple 健康。\n\n没有账户，也没有服务器。开发者不会获得你的数据，数据也不会被出售或用于广告。</string>
+    <string name="consent_choice_title">由你决定</string>
+    <string name="consent_choice">你可以随时在本应用的“隐私”中撤回同意。撤回后，应用会停止测量，并删除保存在手表上的读数。已在 iPhone 上的数据会保留，直到你将其删除。</string>
+    <string name="consent_medical_title">非医疗器械</string>
+    <string name="consent_medical">仅用于健身与健康参考，不能诊断、治疗或预防任何疾病，心电图也不能判断你是否患有心脏疾病。请勿据此更改任何治疗。如感不适，请就医。</string>
+    <string name="consent_provider_title">服务提供者</string>
+    <string name="consent_provider">你在此确认并同意：本服务及通过本服务向你提供的任何内容，均由 Sherif Rahim 提供，而非由三星电子株式会社（“三星”）提供。\n\n你进一步确认并同意：你下载、安装和使用该等服务及内容，受 Sherif Rahim 的使用条款、许可协议、隐私政策或其他此类协议约束；你向 Sherif Rahim 提供的任何信息和个人数据，均适用 Sherif Rahim 的隐私政策。\n\n在适用法律允许的范围内，三星不对 Sherif Rahim 的任何隐私或其他做法负责，并明确否认与该等服务、内容或你对其的使用有关的任何责任。</string>
+    <string name="consent_policy">完整隐私政策：github.com/sherifrahim/galaxios 中的 PRIVACY.md</string>
+    <string name="consent_agree">同意</string>
+    <string name="consent_not_now">暂不</string>
+    <string name="consent_withdraw">撤回同意</string>
+    <string name="consent_withdraw_sure">Galaxios Health 将停止测量（包括夜间），并删除保存在手表上的读数和身体档案。</string>
 </resources>

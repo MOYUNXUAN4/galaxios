@@ -107,7 +107,7 @@ struct WatchReading: Identifiable, Codable, Equatable {
             case .sinus: "Regular Rhythm (Sinus Tendency)"
             case .lowHr: "Low Heart Rate (<50 bpm)"
             case .highHr: "High Heart Rate (>100 bpm)"
-            case .irregular: "Irregular Rhythm (Possible AFib)"
+            case .irregular: "Irregular Rhythm"
             case .borderline: "Mostly Regular (Minor Variation)"
             case .inconclusive: "Inconclusive (Noisy Signal)"
             }

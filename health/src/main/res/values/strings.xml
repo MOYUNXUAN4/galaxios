@@ -18,7 +18,7 @@
     <string name="ecg_rhythm_sinus">Regular Rhythm (Sinus Tendency)</string>
     <string name="ecg_rhythm_low_hr">Low Heart Rate (&lt;50 bpm)</string>
     <string name="ecg_rhythm_high_hr">High Heart Rate (&gt;100 bpm)</string>
-    <string name="ecg_rhythm_irregular">Irregular Rhythm (Possible AFib)</string>
+    <string name="ecg_rhythm_irregular">Irregular Rhythm</string>
     <string name="ecg_rhythm_borderline">Mostly Regular (Minor Variation)</string>
     <string name="ecg_rhythm_inconclusive">Inconclusive (Noisy Signal)</string>
     <string name="ecg_rhythm_sinus_short">Regular</string>
@@ -29,8 +29,8 @@
     <string name="ecg_rhythm_inconclusive_short">Inconclusive</string>
 
     <string name="ecg_regularity_fmt">Regularity %1$d%% · PDF sent to iPhone</string>
-    <string name="ecg_disclaimer_short">Wellness screening only, not a medical diagnosis.</string>
-    <string name="ecg_irregular_advice">Irregular beat intervals detected. Rest and re-measure, or verify with a doctor / official SHM.</string>
+    <string name="ecg_disclaimer_short">For wellness only, not a medical diagnosis.</string>
+    <string name="ecg_irregular_advice">The time between beats varied. Rest and measure again. This is not a diagnosis: ask a doctor if you are worried.</string>
     <string name="ecg_inconclusive_advice">Signal had interference. Rest your arm on a table and try again.</string>
 
     <string name="measure_sent_to_iphone">Sent to your iPhone</string>
@@ -118,4 +118,23 @@
     <string name="spo2_pulse_label">Pulse</string>
     <string name="spo2_ref_label">Typical</string>
     <string name="spo2_measure_again">Measure Again</string>
+
+    <string name="privacy_title">Privacy</string>
+    <string name="consent_title">Your Health Data</string>
+    <string name="consent_intro">Before Galaxios Health measures anything, this is what it uses and where it goes.</string>
+    <string name="consent_what_title">What It Measures</string>
+    <string name="consent_what">Heart rate, blood oxygen, skin temperature, stress and HRV, body composition and ECG: only when you start a measurement.\n\nHRV and temperature overnight: only if you turn it on.\n\nSweat loss: while you record a run in Galaxios.</string>
+    <string name="consent_where_title">Where It Goes</string>
+    <string name="consent_where">To Galaxios on this watch, and from there to your own iPhone over Bluetooth. The iPhone saves it to Apple Health if you allow that.\n\nThere is no account and no server. The developer never gets your data, and it isn\'t sold or used for ads.</string>
+    <string name="consent_choice_title">Your Choice</string>
+    <string name="consent_choice">You can withdraw at any time under Privacy in this app. It then stops measuring and deletes the readings it keeps on the watch. What is already on your iPhone stays there until you delete it.</string>
+    <string name="consent_medical_title">Not a Medical Device</string>
+    <string name="consent_medical">For fitness and wellness only. It can\'t diagnose, treat or prevent any disease, and the ECG can\'t tell you whether you have a heart condition. Don\'t change any treatment because of it. If you feel unwell, see a doctor.</string>
+    <string name="consent_provider_title">Who Provides It</string>
+    <string name="consent_provider">You hereby acknowledge and agree that the service that is included herein, and any content provided to you through such service, are being provided to you by Sherif Rahim and not by Samsung Electronics Co., Ltd. (\"Samsung\").\n\nYou further acknowledge and agree that your download, installation and use of any such service and content are governed by Sherif Rahim\'s terms of use, license agreement, privacy policy, or other such agreements and that any information and personal data you provide to Sherif Rahim will be subject to Sherif Rahim\'s privacy policy.\n\nTo the extent permitted under applicable laws, Samsung is not responsible for any privacy or any other practices of Sherif Rahim and expressly disclaims any liability in connection with any such services, contents or your use thereof.</string>
+    <string name="consent_policy">The full privacy policy: github.com/sherifrahim/galaxios, under PRIVACY.md</string>
+    <string name="consent_agree">Agree</string>
+    <string name="consent_not_now">Not Now</string>
+    <string name="consent_withdraw">Withdraw</string>
+    <string name="consent_withdraw_sure">Galaxios Health stops measuring, also overnight, and deletes the readings and body profile it keeps on the watch.</string>
 </resources>
