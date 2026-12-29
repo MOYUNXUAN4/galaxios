@@ -91,11 +91,13 @@ You need a Windows PC for this, once.
 3. In Impactor, sign in with your Apple ID and open `Galaxios.ipa`. **Tick Auto Refresh**, leave the other options as they are, and install it. If it says an **Application Group** is not available, click **OK**, go back and install again: the second try works.
 4. On the iPhone, turn on **Settings > Privacy & Security > Developer Mode** and restart when asked. Then allow your Apple ID under **Settings > General > VPN & Device Management**.
 
+**If signing in fails with error 503** (seen with Impactor 2.7.3 in December 2026): it isn't your password. Impactor's sign-in server gives Apple a name that Apple refuses, and Impactor has no setting to change it. Install Galaxios with BariStore instead, as in the next section. On iOS 27 that needs no PC. In its step 3, leave **App ID** on **New App ID**, since there is no Galaxios to replace yet. Apple Health may stay unavailable in a copy installed this way; the rest works without it.
+
 With a free Apple ID, Apple lets an app run for 7 days. Auto Refresh renews it when the iPhone is connected to the PC and Impactor is running. Your data stays either way. You can have 3 such apps at a time.
 
 ### Update it without the PC
 
-[BariStore](https://github.com/barismd/BariStore) installs and renews apps on the iPhone itself. It's free and open source, and runs inside a-Shell mini, an app from the App Store. So it can't expire itself and doesn't use one of your 3 apps. It needs iOS 27. On older versions, use [SideStore](#ios-26-or-older-sidestore).
+[BariStore](https://github.com/barismd/BariStore) installs and renews apps on the iPhone itself. It's free and open source, and runs inside a-Shell mini, an app from the App Store. So it can't expire itself and doesn't use one of your 3 apps. On iOS 27 it needs no PC at all. Since version 1.7.0 it also runs on iOS 17.4 to 26, with a [pairing file made once on a computer](https://github.com/barismd/BariStore/blob/main/docs/pairing.md#below-ios-27-a-file-from-a-computer); I haven't tried that. The other way there is [SideStore](#ios-26-or-older-sidestore).
 
 Tried on 23 December 2026 with BariStore 1.6.5 and iOS 27.3: it updated Galaxios to 1.6.1 and renewed it, and the data, Apple Health and the widget stayed. It's a young project, so parts of this may change.
 
@@ -120,7 +122,7 @@ Then type `baristore`. Allow it to use the local network. It takes you through t
 
 **3. Install Galaxios from it.** Under **Options > Sources**, add `https://raw.githubusercontent.com/sherifrahim/galaxios/main/apps.json`. Then search for Galaxios under **Featured**, open **Advanced** and change two things before you tap **Install**:
 
-- **App ID:** choose **Its own App ID**, which says that it replaces Galaxios. **Don't leave it on New App ID:** you would get a second, empty Galaxios.
+- **App ID:** choose **Its own App ID**, which says that it replaces Galaxios. **Don't leave it on New App ID** if Galaxios is on the iPhone already: you would get a second, empty one.
 - **Use main profile:** turn it off, so the widget keeps its own App ID.
 
 If it asks to revoke a certificate, a free Apple ID has no room for another one. Apps signed with the old one may stop opening until you install them again, and this can't be undone.
