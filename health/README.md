@@ -10,6 +10,8 @@ Samsung's health sensors on the watch:
 
 Galaxios sends the readings to the iPhone, which saves them in Health and keeps a history, with a widget and Siri. The iPhone can start a measurement on the watch.
 
+**I don't take any of your data.** The app reads the sensors through Samsung's Health Sensor SDK, and the readings go only to your own iPhone. There is no account and no server, and I never get to see them. I make the app, not Samsung. See the [privacy policy](../PRIVACY.md).
+
 It is a watch app of its own because it uses Samsung's [Health Sensor SDK](https://developer.samsung.com/health/sensor/overview.html), and Samsung lets only its partners distribute apps built with it. The SDK can't be published either, so it can't be in Galaxios itself: then Galaxios couldn't be on the releases page or be built from this code. Without Samsung's approval its sensor service also only answers apps on a watch in developer mode. So Galaxios Health isn't on the releases page: you build it yourself, for your own watch. Galaxios keeps updating as usual, opens it from its home screen (Measure), and the iPhone app shows Measure on Watch once it's there.
 
 ## Build it

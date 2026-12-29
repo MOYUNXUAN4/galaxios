@@ -79,6 +79,8 @@ iOS offers notifications (ANCS) and media controls (AMS) to any Bluetooth device
 
 ## Your data
 
+**I don't take any of your data**, and I never get to see it.
+
 Galaxios has no account, server, ads or tracking. The watch and the iPhone talk directly to each other: contacts, calls, messages and shared files only travel between them, over Bluetooth. These are the only things that go online:
 
 - The watch gets the icon and name of an app it doesn't know yet from the App Store, and looks for updates here on GitHub.
@@ -86,7 +88,9 @@ Galaxios has no account, server, ads or tracking. The watch and the iPhone talk 
 - If you turn on the verse, the iPhone gets it from [AlQuran Cloud](https://alquran.cloud), once a day. Nothing about you is sent: only which verse. Prayer times are worked out on the iPhone from your approximate location.
 - If you set up Google Health for a Pixel Watch, the iPhone gets your health data from your own Google account, with a sign-in only you have. Nothing is sent to anyone else.
 
-The [privacy policy](PRIVACY.md) has the details, also for Galaxios Health.
+The same goes for Galaxios Health. It reads the watch's sensors through Samsung's Health Sensor SDK and sends the readings only to your own iPhone. I make the app, not Samsung.
+
+The [privacy policy](PRIVACY.md) has the details.
 
 ## Build it yourself
 
