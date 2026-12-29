@@ -2,6 +2,7 @@ package com.watchbridge.health
 
 import android.content.Context
 import android.util.Log
+import com.watchbridge.R
 import com.samsung.android.service.health.tracking.ConnectionListener
 import com.samsung.android.service.health.tracking.HealthTracker
 import com.samsung.android.service.health.tracking.HealthTrackerException
@@ -126,9 +127,11 @@ class Sensors(private val context: Context) {
             val from = if (kind == Kind.HRV) locked.takeIf { it > 0 } ?: return 0f else started
             return ((System.currentTimeMillis() - from) / (length * 1000f)).coerceIn(0f, 0.99f)
         }
+        fun lstr(resId: Int): String = MeasureActivity.localizedContext(context).getString(resId)
         var hint: String? = when (kind) {
             Kind.HEART, Kind.HRV -> "Finding your pulse…"
             Kind.ECG -> "Rest a fingertip on the top key"
+            Kind.BODY -> lstr(R.string.bia_hint_touch_keys)
             else -> null
         }
 
@@ -156,7 +159,7 @@ class Sensors(private val context: Context) {
             return@callbackFlow
         }
         if (kind == Kind.BODY && profile == null) {
-            trySend(Measuring.Failed("Open Galaxios on the iPhone, so the watch gets your height and weight from Health"))
+            trySend(Measuring.Failed("Set your height, weight, sex, and age in Body Profile first"))
             close()
             return@callbackFlow
         }
@@ -168,6 +171,11 @@ class Sensors(private val context: Context) {
         val temperatures = mutableListOf<Pair<Float, Float>>()
         val ecg = Ecg()
         var leadOn = false
+        var biaProgress = 0f
+        var biaScaleIs100 = false
+        var biaSawFractional = false
+        var biaLastGoodPointAt = 0L
+        val biaSteadySamples = mutableListOf<BiaSample>()
 
         var ended = false
 
@@ -247,24 +255,99 @@ class Sensors(private val context: Context) {
                 }
                 Kind.BODY -> {
                     val status = point.value(ValueKey.BiaSet.STATUS)
+                    val rawProg = point.value(ValueKey.BiaSet.PROGRESS)
                     val fat = point.value(ValueKey.BiaSet.BODY_FAT_RATIO)
-                    if (status == 0 && fat != null && fat > 0f) finish(buildMap {
-                        put("fat", fat)
-                        point.value(ValueKey.BiaSet.BODY_FAT_MASS)?.let { put("fatMass", it) }
-                        point.value(ValueKey.BiaSet.FAT_FREE_MASS)?.let { put("lean", it) }
-                        point.value(ValueKey.BiaSet.SKELETAL_MUSCLE_MASS)?.let { put("muscle", it) }
-                        point.value(ValueKey.BiaSet.TOTAL_BODY_WATER)?.let { put("water", it) }
-                        point.value(ValueKey.BiaSet.BASAL_METABOLIC_RATE)?.let { put("bmr", it) }
-                        put("weight", profile!!.weight)
-                    }) else hint = when (status) {
-                        4, 10 -> "Wear the watch tighter"
-                        7, 8, 9 -> "Keep a finger on each key"
-                        11 -> "Your fingers are dry. Moisten them a little"
-                        14 -> "Don't let your hands touch"
-                        15 -> "Touch only the keys, not the case"
-                        13, 17 -> "Hold still and try again"
-                        18 -> "Check your height and weight in Health on the iPhone"
-                        else -> hint
+                    val imp = point.value(ValueKey.BiaSet.BODY_IMPEDANCE_MAGNITUDE)
+                    val phase = point.value(ValueKey.BiaSet.BODY_IMPEDANCE_DEGREE)
+
+                    if (rawProg != null) {
+                        when {
+                            rawProg > 1.01f -> {
+                                biaScaleIs100 = true
+                                biaProgress = (rawProg / 100f).coerceIn(0f, 1f)
+                            }
+                            rawProg in 0.001f..0.999f -> {
+                                biaSawFractional = true
+                                biaProgress = rawProg.coerceIn(0f, 1f)
+                            }
+                            rawProg >= 0.999f -> {
+                                biaProgress = if (biaScaleIs100) (rawProg / 100f).coerceIn(0f, 1f) else 1f
+                            }
+                            else -> {
+                                // 0f means measurement hasn't progressed yet or reset after contact loss
+                                biaProgress = 0f
+                                biaSteadySamples.clear()
+                            }
+                        }
+                    }
+
+                    val elapsedSec = (System.currentTimeMillis() - started) / 1000L
+                    val progressComplete = when {
+                        rawProg == null -> false
+                        biaScaleIs100 -> rawProg >= 99.5f
+                        biaSawFractional -> rawProg >= 0.995f
+                        // Guard against rawProg == 1.0 meaning 1% on a 0..100 scale at t = 1s
+                        else -> rawProg >= 0.995f && elapsedSec >= 8L
+                    }
+                    // Human body BIA impedance is ~150..1200 Ohm; >1500 Ohm indicates poor/open electrode contact
+                    val impedancePlausible = imp == null || imp in 100f..1500f
+
+                    // Collect steady-state plateau frames (prog >= 45%) for trimmed-median fusion
+                    if (status == 0 && biaProgress >= 0.45f && fat != null && fat in 2f..70f && impedancePlausible) {
+                        biaSteadySamples += BiaSample(
+                            fatPct = fat,
+                            fatMassKg = point.value(ValueKey.BiaSet.BODY_FAT_MASS),
+                            leanKg = point.value(ValueKey.BiaSet.FAT_FREE_MASS),
+                            leanPct = point.value(ValueKey.BiaSet.FAT_FREE_RATIO),
+                            muscleKg = point.value(ValueKey.BiaSet.SKELETAL_MUSCLE_MASS),
+                            musclePct = point.value(ValueKey.BiaSet.SKELETAL_MUSCLE_RATIO),
+                            waterKg = point.value(ValueKey.BiaSet.TOTAL_BODY_WATER),
+                            bmrKcal = point.value(ValueKey.BiaSet.BASAL_METABOLIC_RATE),
+                            impedanceOhm = imp,
+                            phaseAngleDeg = phase
+                        )
+                    }
+
+                    if (status == 0 && progressComplete && fat != null && fat in 2f..70f && impedancePlausible) {
+                        val fused = BodyComposition.fuseSteadySamples(biaSteadySamples)
+                        finish(buildMap {
+                            put("fat", fused?.fatPct ?: fat.round1())
+                            (fused?.fatMassKg ?: point.value(ValueKey.BiaSet.BODY_FAT_MASS)?.takeIf { it > 0f }?.round1())?.let { put("fatMass", it) }
+                            (fused?.leanKg ?: point.value(ValueKey.BiaSet.FAT_FREE_MASS)?.takeIf { it > 0f }?.round1())?.let { put("lean", it) }
+                            (fused?.leanPct ?: point.value(ValueKey.BiaSet.FAT_FREE_RATIO)?.takeIf { it > 0f }?.round1())?.let { put("leanPct", it) }
+                            (fused?.muscleKg ?: point.value(ValueKey.BiaSet.SKELETAL_MUSCLE_MASS)?.takeIf { it > 0f }?.round1())?.let { put("muscle", it) }
+                            (fused?.musclePct ?: point.value(ValueKey.BiaSet.SKELETAL_MUSCLE_RATIO)?.takeIf { it > 0f }?.round1())?.let { put("musclePct", it) }
+                            (fused?.waterKg ?: point.value(ValueKey.BiaSet.TOTAL_BODY_WATER)?.takeIf { it > 0f }?.round1())?.let { put("water", it) }
+                            (fused?.bmrKcal ?: point.value(ValueKey.BiaSet.BASAL_METABOLIC_RATE)?.takeIf { it > 0f }?.roundToInt())?.let { put("bmr", it) }
+                            (fused?.impedanceOhm ?: imp?.takeIf { it > 0f }?.round1())?.let { put("impedance", it) }
+                            (fused?.phaseAngleDeg ?: phase?.takeIf { it != 0f }?.round1())?.let { put("phaseAngle", it) }
+                            fused?.let {
+                                put("stability", it.stability.code)
+                                it.impedanceSpreadOhm?.let { spread -> put("impSpread", spread) }
+                            }
+                            put("weight", profile!!.weight.round1())
+                            put("height", profile.height.round1())
+                            BodyComposition.bmi(profile.height, profile.weight)?.let { put("bmi", it) }
+                            put("age", profile.age)
+                            put("male", if (profile.male) 1 else 0)
+                        })
+                    } else if (status == 0 && !impedancePlausible && progressComplete) {
+                        biaProgress = 0f
+                        biaSteadySamples.clear()
+                        hint = lstr(R.string.bia_hint_poor_contact)
+                    } else {
+                        if (status == 0 && biaProgress > 0f) biaLastGoodPointAt = System.currentTimeMillis()
+                        hint = when (status) {
+                            0 -> lstr(if (biaProgress > 0f) R.string.bia_hint_measuring else R.string.bia_hint_touch_keys)
+                            4, 10 -> lstr(R.string.bia_hint_tighter)
+                            7, 8, 9 -> lstr(R.string.bia_hint_keep_fingers)
+                            11 -> lstr(R.string.bia_hint_dry_fingers)
+                            14 -> lstr(R.string.bia_hint_hands_apart)
+                            15 -> lstr(R.string.bia_hint_keys_only)
+                            13, 17 -> lstr(R.string.bia_hint_hold_still)
+                            18 -> lstr(R.string.bia_hint_check_profile)
+                            else -> hint
+                        }
                     }
                 }
             }
@@ -330,6 +413,13 @@ class Sensors(private val context: Context) {
                             put("beats", clean.size)
                         })
                     }
+                    kind == Kind.BODY && elapsed >= 75 && biaProgress < 0.05f -> fail(
+                        "Couldn't detect both fingers. Moisten fingertips slightly, keep arms apart, and try again"
+                    )
+                    kind == Kind.BODY && elapsed >= 90 -> fail(
+                        "Measurement timed out. Keep still with middle & ring fingers on both keys"
+                    )
+                    kind == Kind.BODY -> trySend(Measuring.Going(biaProgress.coerceIn(0f, 0.99f), hint))
                     kind != Kind.HRV && kind != Kind.HEART && elapsed >= kind.seconds + 20 -> fail(
                         if (kind == Kind.SKIN) "The watch couldn't read your skin temperature. Wear it snugly and try again"
                         else "It took too long. Try again"
