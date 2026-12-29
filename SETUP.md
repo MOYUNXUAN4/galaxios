@@ -198,7 +198,7 @@ Good to know:
 
 ## Using the watch with your Android phone too
 
-On the watch, in Galaxios, tap **Switch to Android**. The iPhone stays connected but goes quiet: no notifications, Galaxios call screens or music from it. **Switch to iPhone** brings them back at once, without pairing. The Galaxios tile has the same button.
+On the watch, in Galaxios, tap the button with the two arrows, then **Use Android** to confirm. The iPhone stays connected but goes quiet: no notifications, Galaxios call screens or music from it. **Switch to iPhone** brings them back at once, without pairing. The Galaxios tile has the same button.
 
 The Android phone connects through Galaxy Wearable as usual. The switch doesn't turn that connection on or off.
 
