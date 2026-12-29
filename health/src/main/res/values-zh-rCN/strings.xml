@@ -132,7 +132,7 @@
     <string name="consent_medical">仅用于健身与健康参考，不能诊断、治疗或预防任何疾病，心电图也不能判断你是否患有心脏疾病。请勿据此更改任何治疗。如感不适，请就医。</string>
     <string name="consent_provider_title">服务提供者</string>
     <string name="consent_provider">你在此确认并同意：本服务及通过本服务向你提供的任何内容，均由 Sherif Rahim 提供，而非由三星电子株式会社（“三星”）提供。\n\n你进一步确认并同意：你下载、安装和使用该等服务及内容，受 Sherif Rahim 的使用条款、许可协议、隐私政策或其他此类协议约束；你向 Sherif Rahim 提供的任何信息和个人数据，均适用 Sherif Rahim 的隐私政策。\n\n在适用法律允许的范围内，三星不对 Sherif Rahim 的任何隐私或其他做法负责，并明确否认与该等服务、内容或你对其的使用有关的任何责任。</string>
-    <string name="consent_policy">完整隐私政策：github.com/sherifrahim/galaxios 中的 PRIVACY.md</string>
+    <string name="consent_policy">完整隐私政策：github.com/sherifrahim/galaxios 中的 PRIVACY.zh-CN.md</string>
     <string name="consent_agree">同意</string>
     <string name="consent_not_now">暂不</string>
     <string name="consent_withdraw">撤回同意</string>

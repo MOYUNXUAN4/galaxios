@@ -1,6 +1,8 @@
 # Privacy policy
 
-For Galaxios (watch and iPhone) and Galaxios Health (watch). Last changed on 29 December 2026.
+English | [简体中文](PRIVACY.zh-CN.md)
+
+For Galaxios (watch and iPhone) and Galaxios Health (watch). Last changed on 30 December 2026.
 
 **In short:** your data stays on your own watch and iPhone. There is no account, no server, no ads and no tracking, and the developer never receives your data.
 

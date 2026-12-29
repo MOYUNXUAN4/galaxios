@@ -90,7 +90,7 @@ Galaxios has no account, server, ads or tracking. The watch and the iPhone talk 
 
 The same goes for Galaxios Health. It reads the watch's sensors through Samsung's Health Sensor SDK and sends the readings only to your own iPhone. I make the app, not Samsung.
 
-The [privacy policy](PRIVACY.md) has the details.
+The [privacy policy](PRIVACY.md) has the details, also [in Chinese](PRIVACY.zh-CN.md).
 
 ## Build it yourself
 
