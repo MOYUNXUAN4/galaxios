@@ -18,7 +18,7 @@ Samsung's newer watches officially don't work with an iPhone. Galaxios is two ap
 - Music: what's playing, play and pause, skip, volume.
 - A shutter button for the iPhone's camera, and a rest timer.
 - Choose which iPhone apps may reach your wrist.
-- It reconnects by itself, and switches between an iPhone and an Android phone with one tap.
+- It reconnects by itself, and switches between an iPhone and an Android phone from the watch.
 - No "no phone" icon on the watch face while the iPhone is connected.
 - The watch tells you when its clock or time zone doesn't match the iPhone's.
 
