@@ -50,7 +50,7 @@ These services see your IP address, as with any website, but nothing else about 
 
 ## Your rights
 
-Laws such as the GDPR and the CCPA give you rights over your data: to see it, correct it, take it with you or delete it. Because it is only on your own devices, you can do all of that yourself, and the developer has nothing to hand over or delete.
+Laws such as the GDPR, the CCPA and China's PIPL give you rights over your data: to see it, correct it, take it with you or delete it. Because it is only on your own devices, you can do all of that yourself, and the developer has nothing to hand over or delete.
 
 Galaxios isn't meant for children under 16.
 
