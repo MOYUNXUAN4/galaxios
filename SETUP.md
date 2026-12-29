@@ -143,6 +143,8 @@ If **Apple Health** can't be turned on afterwards, Apple hasn't allowed it for y
 
 ### iOS 26 or older: SideStore
 
+**At the moment, new sign-ins in SideStore fail** with error -20970 ("Your account information was entered incorrectly"), even with the right password. Apple changed something on 25 December 2026, and [SideStore has no fix yet](https://github.com/SideStore/SideStore/issues/1861). Use BariStore, above, until it does.
+
 [SideStore](https://sidestore.io) does the same, but it's an app you have to renew as well, and it counts as one of the 3. If it misses its own renewal, it stops opening ("No Longer Available") and has to be installed again. You need the PC to put it on the iPhone. Tried in December 2026 with SideStore 0.7.0-alpha and iOS 27.2.
 
 Set up **Clash Mi** first, as in step 1 above. If you use the older app **Clash** with a module, turn it off: it stopped sending 10.7.0.1 back in December 2026.
